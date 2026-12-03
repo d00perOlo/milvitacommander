@@ -1,0 +1,453 @@
+export type ModuleId =
+  | 'OVERVIEW'
+  | 'COMMAND_CENTER'
+  | 'AI_AGENTS'
+  | 'APPROVAL_CENTER'
+  | 'PRODUCTS'
+  | 'FINANCE'
+  | 'SUPPLIERS'
+  | 'COMPLIANCE'
+  | 'MARKET_INTELLIGENCE'
+  | 'SALES'
+  | 'PROCUREMENT_MON'
+  | 'TASKS'
+  | 'REPORTS'
+  | 'EXECUTION_HISTORY'
+  | 'KNOWLEDGE_CENTER'
+  | 'SETTINGS';
+
+export type ConnectionState = 'ONLINE' | 'OFFLINE' | 'DEMO' | 'ERROR' | 'UNKNOWN';
+
+export type DataQualityTag = 'VERIFIED' | 'CALCULATED' | 'INFERRED' | 'MISSING' | 'CONFLICT';
+
+export type AgentId =
+  | 'PRODUCT_AGENT'
+  | 'CFO_AGENT'
+  | 'SUPPLIER_AGENT'
+  | 'COMPLIANCE_AGENT'
+  | 'MARKET_AGENT'
+  | 'SALES_AGENT'
+  | 'PZP_MON_AGENT'
+  | 'AUDITOR_AGENT';
+
+export type AgentRuntimeStatus =
+  | 'IDLE'
+  | 'DISPATCHED'
+  | 'WORKING'
+  | 'WAITING_DATA'
+  | 'COMPLETED'
+  | 'ERROR';
+
+export type ExecutionStatus =
+  | 'IDLE'
+  | 'RUNNING'
+  | 'PAUSED'
+  | 'VALIDATING'
+  | 'AWAITING_APPROVAL'
+  | 'COMPLETED'
+  | 'FAILED';
+
+export type ExecutionEventType =
+  | 'COMMAND_RECEIVED'
+  | 'TASK_DECOMPOSED'
+  | 'AGENT_DISPATCHED'
+  | 'AGENT_STARTED'
+  | 'AGENT_PROGRESS'
+  | 'AGENT_LOG'
+  | 'AGENT_RESULT_READY'
+  | 'AGENT_RESULT_RETURNED'
+  | 'ORCHESTRATOR_VALIDATING'
+  | 'APPROVAL_REQUIRED'
+  | 'TASK_COMPLETED'
+  | 'TASK_FAILED';
+
+export type PipelineStageId =
+  | 'USER_COMMAND'
+  | 'ORCHESTRATOR_RECEIVES'
+  | 'TASK_DECOMPOSITION'
+  | 'AGENT_DISPATCH'
+  | 'AGENT_WORKING'
+  | 'DATA_COLLECTION'
+  | 'AGENT_ANALYSIS'
+  | 'AGENT_RESULT_RETURNED'
+  | 'ORCHESTRATOR_VALIDATION'
+  | 'FINAL_REPORT'
+  | 'MISSION_COMPLETED';
+
+export interface AgentTaskHistoryItem {
+  executionId: string;
+  command: string;
+  timestamp: string;
+  durationSec: number;
+  outcome: 'SUCCESS' | 'WARNING' | 'FAILED';
+  summary: string;
+}
+
+export interface AgentCommunicationMsg {
+  timestamp: string;
+  direction: 'INBOUND' | 'OUTBOUND';
+  peer: string;
+  message: string;
+}
+
+export interface AIAgent {
+  id: AgentId;
+  code: string;
+  name: string;
+  specialization: string;
+  description: string;
+  status: AgentRuntimeStatus;
+  progress: number;
+  currentTask: string | null;
+  receivedInstruction: string | null;
+  activeOperations: string[];
+  liveLogs: string[];
+  intermediateResults: { label: string; value: string; quality: DataQualityTag }[];
+  communications: AgentCommunicationMsg[];
+  lastDurationSec: number;
+  lastResult: string;
+  completedTasksCount: number;
+  taskHistory: AgentTaskHistoryItem[];
+  dataSources: string[];
+}
+
+export interface ExecutionEvent {
+  id: string;
+  executionId: string;
+  timestamp: string;
+  type: ExecutionEventType;
+  stage: PipelineStageId;
+  source: string;
+  target?: string;
+  agentId?: AgentId;
+  message: string;
+  detail?: string;
+  progress?: number;
+  partialResult?: { label: string; value: string; quality: DataQualityTag };
+}
+
+export interface OrchestratorLogEntry {
+  timestamp: string;
+  level: 'INFO' | 'DISPATCH' | 'WARN' | 'SUCCESS' | 'ERROR';
+  message: string;
+}
+
+export interface ReportFinding {
+  id: string;
+  title: string;
+  value: string;
+  quality: DataQualityTag;
+  source: string;
+  note?: string;
+}
+
+export interface ReportDocument {
+  id: string;
+  title: string;
+  sourceCommand: string;
+  createdAt: string;
+  executionId: string;
+  agents: AgentId[];
+  summary: string;
+  findings: ReportFinding[];
+  conclusions: string[];
+  recommendations: string[];
+  dataSources: string[];
+  verificationStatus: 'VERIFIED' | 'PARTIAL_VERIFIED' | 'CONFLICT_DETECTED' | 'DRAFT_DEMO';
+  isDemo: boolean;
+}
+
+export type ApprovalCategory =
+  | 'MASTER_SKU_CHANGE'
+  | 'PRICE_CHANGE'
+  | 'PURCHASE_ORDER'
+  | 'PRODUCT_PUBLISH'
+  | 'SHOPIFY_UPDATE'
+  | 'AIRTABLE_CRITICAL'
+  | 'TENDER_SUBMISSION'
+  | 'COMPLIANCE_DECLARATION';
+
+export interface ApprovalRequest {
+  id: string;
+  category: ApprovalCategory;
+  title: string;
+  targetRecord: string;
+  proposedChange: string;
+  currentValue: string;
+  newValue: string;
+  proposedByAgent: AgentId;
+  executionId: string;
+  createdAt: string;
+  rationale: string;
+  sourceData: string[];
+  consequences: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  decidedAt?: string;
+  decidedBy?: string;
+  decisionNote?: string;
+  isDemo: boolean;
+}
+
+export interface ExecutionRecord {
+  id: string;
+  command: string;
+  taskType: 'FINANCIAL' | 'SUPPLIER' | 'COMPLIANCE_MON' | 'PRODUCT' | 'SALES' | 'GENERAL';
+  intent: string;
+  assignedAgents: AgentId[];
+  startedAt: string;
+  completedAt: string | null;
+  durationSec: number | null;
+  status: ExecutionStatus;
+  summaryResult: string;
+  orchestratorLogs: OrchestratorLogEntry[];
+  timeline: ExecutionEvent[];
+  reportId?: string;
+  approvalIds?: string[];
+  isDemo: boolean;
+}
+
+export interface ProductBomItem {
+  sku: string;
+  name: string;
+  category: 'DANIE_GLOWNE' | 'PRZEKASKA' | 'NAPOJ' | 'AKCESORIUM' | 'OPAKOWANIE';
+  weightG: number;
+  kcal: number;
+  unitCostPln: number;
+  supplier: string;
+  dataQuality: DataQualityTag;
+}
+
+export interface MilvitaProduct {
+  id: string;
+  masterSku: string;
+  name: string;
+  variant: string;
+  totalWeightG: number;
+  totalKcal: number;
+  unitCostPln: number;
+  wholesalePricePln: number;
+  retailPricePln: number;
+  marginPercent: number;
+  shelfLifeMonths: number;
+  monCompliant: boolean;
+  shopifySynced: boolean;
+  dataCompleteness: number;
+  status: 'ACTIVE' | 'REVIEW_NEEDED' | 'DRAFT';
+  bom: ProductBomItem[];
+  nutrition: {
+    proteinG: number;
+    fatG: number;
+    carbsG: number;
+    saltG: number;
+  };
+  isDemo: boolean;
+}
+
+export interface SupplierOffer {
+  id: string;
+  supplierId: string;
+  supplierName: string;
+  componentSku: string;
+  componentName: string;
+  unitPricePln: number;
+  previousPricePln: number;
+  moq: number;
+  leadTimeDays: number;
+  validUntil: string;
+  qualityStatus: DataQualityTag;
+}
+
+export interface SupplierRecord {
+  id: string;
+  name: string;
+  category: string;
+  country: string;
+  cooperationStatus: 'PREFERRED' | 'ACTIVE' | 'UNDER_REVIEW' | 'BLOCKED';
+  onTimeRate: number;
+  certs: string[];
+  lastAuditDate: string;
+  activeOffersCount: number;
+  isDemo: boolean;
+}
+
+export interface ComplianceDocument {
+  id: string;
+  code: string;
+  title: string;
+  standard: 'HACCP' | 'ISO 22000' | 'AQAP 2110' | 'NO-89-A200' | 'REACH / CLP' | 'SANEPID';
+  productScope: string;
+  status: 'VALID' | 'EXPIRING_SOON' | 'MISSING' | 'CONFLICT';
+  validUntil: string;
+  owner: string;
+  dataQuality: DataQualityTag;
+  note: string;
+  isDemo: boolean;
+}
+
+export interface MarketInsight {
+  id: string;
+  competitorOrSegment: string;
+  productName: string;
+  region: string;
+  estimatedPricePln: number;
+  kcal: number;
+  trend: string;
+  opportunity: string;
+  quality: DataQualityTag;
+  updatedAt: string;
+  isDemo: boolean;
+}
+
+export interface ShopifySalesRecord {
+  id: string;
+  orderNumber: string;
+  date: string;
+  channel: 'SHOPIFY_PL' | 'SHOPIFY_EU' | 'B2B_OUTDOOR';
+  sku: string;
+  productName: string;
+  quantity: number;
+  revenuePln: number;
+  grossMarginPln: number;
+  fulfillmentStatus: 'FULFILLED' | 'PROCESSING' | 'PENDING';
+  isDemo: boolean;
+}
+
+export interface ProcurementTender {
+  id: string;
+  referenceNumber: string;
+  authority: string;
+  title: string;
+  deadline: string;
+  estimatedValuePln: number;
+  requiredStandard: string;
+  swzCompleteness: number;
+  readinessStatus: 'ANALYZING' | 'GAPS_FOUND' | 'READY_FOR_APPROVAL' | 'SUBMITTED';
+  gaps: string[];
+  assignedAgent: AgentId;
+  isDemo: boolean;
+}
+
+export interface OperationalTask {
+  id: string;
+  title: string;
+  module: ModuleId;
+  priority: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+  dueDate: string;
+  status: 'OPEN' | 'IN_PROGRESS' | 'AWAITING_APPROVAL' | 'DONE';
+  assignedAgent: AgentId;
+  linkedExecutionId?: string;
+  isDemo: boolean;
+}
+
+export interface SystemConnections {
+  system: ConnectionState;
+  apiGateway: ConnectionState;
+  make: ConnectionState;
+  airtable: ConnectionState;
+  shopify: ConnectionState;
+  lastSync: string;
+}
+
+export interface AppNotification {
+  id: string;
+  timestamp: string;
+  level: 'INFO' | 'WARN' | 'ERROR' | 'SUCCESS';
+  title: string;
+  message: string;
+  read: boolean;
+  targetModule?: ModuleId;
+}
+
+// ==========================================
+// KNOWLEDGE CENTER & GEMINI FILE SEARCH TYPES
+// ==========================================
+
+export type KnowledgeFileType = 'PDF' | 'DOCX' | 'TXT';
+
+export type KnowledgeIndexStatus =
+  | 'PENDING'
+  | 'PROCESSING'
+  | 'INDEXED'
+  | 'GEMINI_SYNCED'
+  | 'ERROR';
+
+export interface KnowledgeChunk {
+  id: string;
+  documentId: string;
+  pageNumber: number;
+  sectionTitle: string;
+  content: string;
+  charStart: number;
+  charEnd: number;
+  wordCount: number;
+}
+
+export interface KnowledgeDocument {
+  id: string;
+  title: string;
+  originalFileName: string;
+  fileType: KnowledgeFileType;
+  mimeType: string;
+  sizeBytes: number;
+  category: string;
+  tags: string[];
+  assignedAgents: AgentId[];
+  indexStatus: KnowledgeIndexStatus;
+  geminiFileSearchStoreName?: string | null;
+  geminiDocumentDisplayName?: string | null;
+  pageCount: number;
+  chunkCount: number;
+  uploadedAt: string;
+  indexedAt?: string | null;
+  errorMessage?: string | null;
+  isReferenceSeed?: boolean;
+}
+
+export interface KnowledgeSearchHit {
+  chunkId: string;
+  documentId: string;
+  documentTitle: string;
+  originalFileName: string;
+  fileType: KnowledgeFileType;
+  category: string;
+  assignedAgents: AgentId[];
+  pageNumber: number;
+  sectionTitle: string;
+  excerpt: string;
+  score: number;
+  indexStatus: KnowledgeIndexStatus;
+}
+
+export interface KnowledgeCitation {
+  documentId: string;
+  documentTitle: string;
+  originalFileName: string;
+  pageNumber: number;
+  sectionTitle: string;
+  excerpt: string;
+}
+
+export interface KnowledgeAgentTestResult {
+  agentId: AgentId;
+  agentName: string;
+  documentId: string;
+  documentTitle: string;
+  question: string;
+  answer: string;
+  mode: 'GEMINI_FILE_SEARCH' | 'LOCAL_EXCERPT_ONLY';
+  modelUsed?: string;
+  citations: KnowledgeCitation[];
+  groundedByGemini: boolean;
+  executionTimeMs: number;
+  timestamp: string;
+}
+
+export interface KnowledgeSystemStatus {
+  geminiConfigured: boolean;
+  fileSearchStoreName: string | null;
+  totalDocuments: number;
+  indexedDocuments: number;
+  geminiSyncedDocuments: number;
+  totalChunks: number;
+}
+
