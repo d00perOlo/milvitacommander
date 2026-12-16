@@ -1,90 +1,12 @@
-import React from 'react';
-import {
-  Activity,
-  BookOpen,
-  Bot,
-  Briefcase,
-  CheckSquare,
-  ClipboardCheck,
-  FileText,
-  History,
-  LayoutDashboard,
-  Package,
-  Settings,
-  ShieldCheck,
-  ShoppingBag,
-  TerminalSquare,
-  TrendingUp,
-  Truck,
-} from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCommander } from '../../context/CommanderContext';
 import { ModuleId } from '../../types/milvita';
+import { AnimatedNumber } from '../common/AnimatedNumber';
+import { IconTile, Win95PixelIcon } from '../common/Win95PixelIcon';
+import { NAV_ITEMS, NavItemConfig } from './navConfig';
 
-interface NavItem {
-  id: ModuleId;
-  label: string;
-  icon: React.ReactNode;
-  group: 'CORE' | 'OPERATIONS' | 'SYSTEM';
-}
-
-const NAV_ITEMS: NavItem[] = [
-  { id: 'OVERVIEW', label: 'OVERVIEW', icon: <LayoutDashboard className="w-4 h-4" />, group: 'CORE' },
-  {
-    id: 'COMMAND_CENTER',
-    label: 'COMMAND CENTER',
-    icon: <TerminalSquare className="w-4 h-4" />,
-    group: 'CORE',
-  },
-  { id: 'AI_AGENTS', label: 'AI AGENTS', icon: <Bot className="w-4 h-4" />, group: 'CORE' },
-  {
-    id: 'APPROVAL_CENTER',
-    label: 'APPROVAL CENTER',
-    icon: <CheckSquare className="w-4 h-4" />,
-    group: 'CORE',
-  },
-  { id: 'PRODUCTS', label: 'PRODUCTS', icon: <Package className="w-4 h-4" />, group: 'OPERATIONS' },
-  { id: 'FINANCE', label: 'FINANCE', icon: <Activity className="w-4 h-4" />, group: 'OPERATIONS' },
-  { id: 'SUPPLIERS', label: 'SUPPLIERS', icon: <Truck className="w-4 h-4" />, group: 'OPERATIONS' },
-  {
-    id: 'COMPLIANCE',
-    label: 'COMPLIANCE',
-    icon: <ShieldCheck className="w-4 h-4" />,
-    group: 'OPERATIONS',
-  },
-  {
-    id: 'MARKET_INTELLIGENCE',
-    label: 'MARKET INTELLIGENCE',
-    icon: <TrendingUp className="w-4 h-4" />,
-    group: 'OPERATIONS',
-  },
-  { id: 'SALES', label: 'SALES', icon: <ShoppingBag className="w-4 h-4" />, group: 'OPERATIONS' },
-  {
-    id: 'PROCUREMENT_MON',
-    label: 'PROCUREMENT / MON',
-    icon: <Briefcase className="w-4 h-4" />,
-    group: 'OPERATIONS',
-  },
-  {
-    id: 'TASKS',
-    label: 'TASKS',
-    icon: <ClipboardCheck className="w-4 h-4" />,
-    group: 'SYSTEM',
-  },
-  { id: 'REPORTS', label: 'REPORTS', icon: <FileText className="w-4 h-4" />, group: 'SYSTEM' },
-  {
-    id: 'KNOWLEDGE_CENTER',
-    label: 'KNOWLEDGE CENTER',
-    icon: <BookOpen className="w-4 h-4" />,
-    group: 'SYSTEM',
-  },
-  {
-    id: 'EXECUTION_HISTORY',
-    label: 'EXECUTION HISTORY',
-    icon: <History className="w-4 h-4" />,
-    group: 'SYSTEM',
-  },
-  { id: 'SETTINGS', label: 'SETTINGS', icon: <Settings className="w-4 h-4" />, group: 'SYSTEM' },
-];
+const SIDEBAR_COLLAPSED_STORAGE_KEY = 'milvita_sidebar_collapsed_v1';
 
 interface SidebarNavProps {
   mobileOpen: boolean;
@@ -93,6 +15,21 @@ interface SidebarNavProps {
 
 export const SidebarNav: React.FC<SidebarNavProps> = ({ mobileOpen, onCloseMobile }) => {
   const { activeModule, setActiveModule, approvals, agents, tasks } = useCommander();
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, collapsed ? '1' : '0');
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }, [collapsed]);
 
   const pendingApprovals = approvals.filter((a) => a.status === 'PENDING').length;
   const workingAgents = agents.filter(
@@ -105,49 +42,84 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ mobileOpen, onCloseMobil
     onCloseMobile();
   };
 
-  const renderGroup = (group: NavItem['group'], heading: string) => (
+  const renderGroup = (
+    group: NavItemConfig['group'],
+    heading: string,
+    isCompact: boolean
+  ) => (
     <div className="space-y-0.5">
-      <div className="px-2.5 pt-2 pb-1 text-[10px] font-mono font-bold text-[#525252] tracking-wider">
-        {heading}
-      </div>
+      {!isCompact ? (
+        <div className="px-2 pt-2 pb-1 text-[10px] font-mono font-bold text-[#525252] tracking-wider truncate">
+          {heading}
+        </div>
+      ) : (
+        <div className="py-1 flex justify-center">
+          <span className="w-5 h-[1px] bg-[#B8B8B8]" aria-hidden="true" />
+        </div>
+      )}
+
       {NAV_ITEMS.filter((i) => i.group === group).map((item) => {
         const isActive = activeModule === item.id;
+        const badgeCount =
+          item.id === 'APPROVAL_CENTER'
+            ? pendingApprovals
+            : item.id === 'AI_AGENTS'
+            ? workingAgents
+            : item.id === 'TASKS'
+            ? openTasks
+            : 0;
+
+        const badgeColor =
+          item.id === 'APPROVAL_CENTER'
+            ? isActive
+              ? 'bg-[#84CC16] text-[#172604] font-bold'
+              : 'bg-[#D99B20] text-white font-bold'
+            : item.id === 'AI_AGENTS'
+            ? 'bg-[#16803C] text-white font-bold'
+            : isActive
+            ? 'bg-white/20 text-white'
+            : 'bg-[#D0D0D0] text-[#202020]';
+
         return (
           <button
             key={item.id}
+            type="button"
             onClick={() => handleSelect(item.id)}
-            className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs font-semibold rounded-[2px] transition-colors whitespace-nowrap ${
+            title={isCompact ? item.label : undefined}
+            aria-label={item.label}
+            className={`relative w-full flex items-center ${
+              isCompact ? 'justify-center px-1.5 py-2' : 'justify-between px-2 py-1.5'
+            } text-left text-[11px] font-semibold rounded-[2px] transition-colors whitespace-nowrap cursor-pointer ${
               isActive
                 ? 'bg-[#1B365D] text-white border border-[#0C1B33]'
-                : 'text-[#202020] hover:bg-[#DCDCDC] border border-transparent'
+                : 'text-[#202020] hover:bg-[#DADADA] border border-transparent'
             }`}
           >
-            <span className="flex items-center gap-2 min-w-0">
-              <span className={isActive ? 'text-[#84CC16]' : 'text-[#404040]'}>{item.icon}</span>
-              <span className="truncate">{item.label}</span>
+            {isActive && (
+              <span
+                className="absolute left-0 top-0.5 bottom-0.5 w-[3px] bg-[#84CC16]"
+                aria-hidden="true"
+              />
+            )}
+
+            <span className={`flex items-center ${isCompact ? 'justify-center' : 'gap-2 min-w-0 pl-0.5'}`}>
+              <IconTile name={item.iconName} size={13} active={isActive} className="w-5 h-5" />
+              {!isCompact && <span className="truncate">{item.label}</span>}
             </span>
 
-            {item.id === 'APPROVAL_CENTER' && pendingApprovals > 0 && (
+            {!isCompact && badgeCount > 0 && (
               <span
-                className={`px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded-[2px] shrink-0 ${
-                  isActive ? 'bg-[#84CC16] text-[#172604] font-bold' : 'bg-[#D99B20] text-white'
-                }`}
+                className={`px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded-[2px] shrink-0 ${badgeColor}`}
               >
-                {pendingApprovals}
+                <AnimatedNumber value={badgeCount} />
               </span>
             )}
-            {item.id === 'AI_AGENTS' && workingAgents > 0 && (
-              <span className="px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded-[2px] bg-[#16803C] text-white shrink-0">
-                {workingAgents}
-              </span>
-            )}
-            {item.id === 'TASKS' && openTasks > 0 && (
+
+            {isCompact && badgeCount > 0 && (
               <span
-                className={`px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded-[2px] shrink-0 ${
-                  isActive ? 'bg-white/20 text-white' : 'bg-[#D0D0D0] text-[#202020]'
-                }`}
+                className={`absolute top-0.5 right-0.5 min-w-[14px] h-[14px] px-0.5 flex items-center justify-center text-[9px] font-mono tabular-nums rounded-[2px] ${badgeColor}`}
               >
-                {openTasks}
+                <AnimatedNumber value={badgeCount} />
               </span>
             )}
           </button>
@@ -156,45 +128,84 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ mobileOpen, onCloseMobil
     </div>
   );
 
-  const content = (
-    <div className="h-full flex flex-col bg-[#E8E8E8] border-r-2 border-[#808080] w-60 select-none">
-      {/* Brand Plate */}
-      <div className="p-3 bg-[#1B2430] text-white border-b-2 border-[#404040] flex items-center gap-2.5">
-        <svg viewBox="0 0 36 36" className="w-8 h-8 shrink-0" aria-hidden="true">
-          <rect width="36" height="36" rx="2" fill="#2A3647" stroke="#84CC16" strokeWidth="1.5" />
-          <path d="M7 26V10h4.5l6.5 9.5L24.5 10H29v16h-4V16.5L19 25h-2L11 16.5V26H7z" fill="#84CC16" />
-        </svg>
-        <div className="min-w-0">
-          <div className="text-xs font-bold tracking-wider text-white truncate">MILVITA</div>
-          <div className="text-[10px] font-mono text-[#84CC16] truncate">
-            COMMANDER OS · DEMO
+  const renderSidebarBody = (isCompact: boolean, allowCollapseToggle: boolean) => (
+    <div
+      className={`h-full flex flex-col bg-[#E8E8E8] border-r-2 border-[#808080] select-none transition-[width] duration-150 ease-out ${
+        isCompact ? 'w-14' : 'w-52'
+      }`}
+    >
+      {/* Workstation Header Strip */}
+      <div
+        className={`px-2 py-2 bg-[#1B2430] text-white border-b border-[#404040] flex items-center ${
+          isCompact ? 'justify-center' : 'justify-between gap-2'
+        }`}
+      >
+        {!isCompact && (
+          <div className="flex items-center gap-2 min-w-0">
+            <Win95PixelIcon name="network_pcs" size={18} />
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold tracking-wider text-white truncate">
+                MILVITA OS
+              </div>
+              <div className="text-[9px] font-mono text-[#84CC16] truncate">
+                STANOWISKO · DEMO
+              </div>
+            </div>
           </div>
-        </div>
+        )}
+
+        {allowCollapseToggle && (
+          <button
+            type="button"
+            onClick={() => setCollapsed((v) => !v)}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Rozwiń pasek nawigacji' : 'Zwiń pasek nawigacji'}
+            title={collapsed ? 'Rozwiń nawigację' : 'Zwiń nawigację'}
+            className="win95-btn p-1 text-[#202020] shrink-0"
+          >
+            {isCompact ? (
+              <ChevronRight className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronLeft className="w-3.5 h-3.5" />
+            )}
+          </button>
+        )}
       </div>
 
-      {/* Scrollable Menu */}
-      <nav className="flex-1 overflow-y-auto p-1.5 space-y-1.5" aria-label="Moduły systemu">
-        {renderGroup('CORE', 'STEROWANIE CENTRALNE')}
-        <div className="border-t border-[#C8C8C8] mx-1" />
-        {renderGroup('OPERATIONS', 'MODUŁY OPERACYJNE')}
-        <div className="border-t border-[#C8C8C8] mx-1" />
-        {renderGroup('SYSTEM', 'RAPORTY I SYSTEM')}
+      {/* Scrollable Navigation */}
+      <nav className="flex-1 overflow-y-auto p-1.5 space-y-1" aria-label="Moduły systemu">
+        {renderGroup('CORE', 'STEROWANIE', isCompact)}
+        {!isCompact && <div className="border-t border-[#CCCCCC] mx-1" />}
+        {renderGroup('OPERATIONS', 'OPERACJE', isCompact)}
+        {!isCompact && <div className="border-t border-[#CCCCCC] mx-1" />}
+        {renderGroup('SYSTEM', 'SYSTEM I WIEDZA', isCompact)}
       </nav>
 
-      {/* Architecture Footer Plate */}
-      <div className="p-2 border-t border-[#B0B0B0] bg-[#DCDCDC] text-[10px] font-mono text-[#404040]">
-        <div>Architektura: API Gateway</div>
-        <div className="truncate">Make · Airtable · Shopify</div>
-      </div>
+      {/* Compact Architecture Footer */}
+      {!isCompact ? (
+        <div className="px-2.5 py-1.5 border-t border-[#B8B8B8] bg-[#DCDCDC] text-[10px] font-mono text-[#404040]">
+          <div className="truncate font-semibold">Brama API · DEMO</div>
+          <div className="truncate text-[#525252]">Make · Airtable · Shopify</div>
+        </div>
+      ) : (
+        <div
+          className="py-1.5 border-t border-[#B8B8B8] bg-[#DCDCDC] flex justify-center"
+          title="Architektura: Brama API · Make · Airtable · Shopify (DEMO)"
+        >
+          <Win95PixelIcon name="window_plug" size={16} />
+        </div>
+      )}
     </div>
   );
 
   return (
     <>
-      {/* Desktop persistent sidebar */}
-      <aside className="hidden lg:block shrink-0 h-full">{content}</aside>
+      {/* Desktop persistent collapsible sidebar */}
+      <aside className="hidden lg:block shrink-0 h-full">
+        {renderSidebarBody(collapsed, true)}
+      </aside>
 
-      {/* Mobile / Tablet drawer */}
+      {/* Mobile / Tablet drawer (always expanded when open) */}
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden flex">
           <div
@@ -202,7 +213,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ mobileOpen, onCloseMobil
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative z-50 h-full shadow-xl">{content}</aside>
+          <aside className="relative z-50 h-full shadow-xl">
+            {renderSidebarBody(false, false)}
+          </aside>
         </div>
       )}
     </>

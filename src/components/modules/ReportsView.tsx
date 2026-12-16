@@ -3,6 +3,11 @@ import { Download, FileDown, FileText, Loader2, ShieldAlert } from 'lucide-react
 import { useCommander } from '../../context/CommanderContext';
 import { DataQualityBadge, DemoModeNotice } from '../common/StatusBadges';
 import { Win95Window } from '../common/Win95Window';
+import {
+  PL_CITATION_STATUS_LABELS,
+  PL_DATA_QUALITY_LABELS,
+  PL_VERIFICATION_STATUS_LABELS,
+} from '../../utils/labelsPl';
 
 export const ReportsView: React.FC = () => {
   const { reports, selectedReportId, setSelectedReportId, agents, setActiveModule } =
@@ -44,7 +49,7 @@ export const ReportsView: React.FC = () => {
 
   return (
     <div className="space-y-3">
-      <DemoModeNotice contextLabel="REPORT CENTER — REPOZYTORIUM WYNIKÓW I KONTROLA JAKOŚCI DOWODÓW" />
+      <DemoModeNotice contextLabel="CENTRUM RAPORTÓW — REPOZYTORIUM WYNIKÓW I KONTROLA JAKOŚCI DOWODÓW" />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
         {/* Left List */}
@@ -53,35 +58,53 @@ export const ReportsView: React.FC = () => {
           subtitle={`${reports.length} dokumentów`}
           className="lg:col-span-4"
         >
-          <div className="win95-sunken bg-white divide-y divide-[#E4E4E4] max-h-[600px] overflow-y-auto">
-            {reports.length === 0 ? (
-              <div className="p-4 text-xs text-[#525252]">Brak wygenerowanych raportów.</div>
-            ) : (
-              reports.map((rep) => {
+          {reports.length === 0 ? (
+            <div className="win95-sunken p-4 bg-white text-xs text-[#525252]">
+              Brak wygenerowanych raportów.
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-[600px] overflow-y-auto pr-0.5">
+              {reports.map((rep) => {
                 const isSelected = activeReport?.id === rep.id;
                 return (
                   <button
                     key={rep.id}
                     onClick={() => setSelectedReportId(rep.id)}
-                    className={`w-full text-left p-2.5 transition-colors ${
-                      isSelected ? 'bg-[#1B365D] text-white' : 'hover:bg-[#F2F5F8] text-[#202020]'
+                    className={`group win95-sunken w-full text-left p-2.5 cursor-pointer transition-colors duration-150 ease-out active:translate-y-[0.5px] ${
+                      isSelected
+                        ? 'bg-[#1B365D] hover:bg-[#234372] text-white'
+                        : 'bg-white hover:bg-[#EBF2FA] text-[#202020]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
-                      <span className={isSelected ? 'text-[#84CC16] font-bold' : 'text-[#1B365D] font-bold'}>
+                      <span
+                        className={`font-bold transition-transform duration-150 ease-out ${
+                          isSelected
+                            ? 'text-[#84CC16]'
+                            : 'text-[#1B365D] group-hover:translate-x-0.5'
+                        }`}
+                      >
                         {rep.id}
                       </span>
-                      <span className="opacity-80 tabular-nums">{rep.createdAt.slice(0, 10)}</span>
+                      <span className="opacity-80 tabular-nums transition-opacity duration-150 group-hover:opacity-100">
+                        {rep.createdAt.slice(0, 10)}
+                      </span>
                     </div>
-                    <div className="text-xs font-bold mt-1 line-clamp-2">{rep.title}</div>
-                    <div className="text-[10px] font-mono opacity-80 mt-1">
-                      {rep.verificationStatus} · {rep.executionId}
+                    <div
+                      className={`text-xs font-bold mt-1 line-clamp-2 transition-colors duration-150 ${
+                        isSelected ? '' : 'group-hover:text-[#1B365D]'
+                      }`}
+                    >
+                      {rep.title}
+                    </div>
+                    <div className="text-[10px] font-mono opacity-80 mt-1 transition-opacity duration-150 group-hover:opacity-100">
+                      {PL_VERIFICATION_STATUS_LABELS[rep.verificationStatus]} · {rep.executionId}
                     </div>
                   </button>
                 );
-              })
-            )}
-          </div>
+              })}
+            </div>
+          )}
         </Win95Window>
 
         {/* Right Detail */}
@@ -124,14 +147,14 @@ export const ReportsView: React.FC = () => {
           )}
           {!activeReport ? (
             <div className="win95-sunken p-8 bg-white text-center text-xs text-[#525252]">
-              Wybierz raport z listy lub uruchom polecenie w Command Center.
+              Wybierz raport z listy lub uruchom polecenie w Centrum Dowodzenia.
             </div>
           ) : (
             <div className="space-y-3">
               <div className="win95-sunken p-3 bg-white space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-mono text-[#525252]">
-                    {activeReport.createdAt} · Execution ID: {activeReport.executionId}
+                    {activeReport.createdAt} · ID wykonania: {activeReport.executionId}
                   </span>
                   <span
                     className={`px-2 py-0.5 text-[10px] font-mono font-bold border rounded-[2px] ${
@@ -142,7 +165,7 @@ export const ReportsView: React.FC = () => {
                         : 'bg-[#FDF5E6] text-[#946300] border-[#D99B20]'
                     }`}
                   >
-                    STATUS WERYFIKACJI: {activeReport.verificationStatus}
+                    STATUS WERYFIKACJI: {PL_VERIFICATION_STATUS_LABELS[activeReport.verificationStatus]}
                   </span>
                 </div>
 
@@ -171,7 +194,9 @@ export const ReportsView: React.FC = () => {
               <div className="win95-sunken p-2 bg-[#F6F9FC] flex items-center gap-2 text-[11px] text-[#202020]">
                 <ShieldAlert className="w-4 h-4 text-[#3478B8] shrink-0" />
                 <span>
-                  Reguła AUDITOR AGENT: dane oznaczone jako <strong>INFERRED</strong> są estymacjami i nie są promowane do <strong>VERIFIED</strong> bez potwierdzenia źródłowego.
+                  Reguła AGENTA AUDYTORA: dane oznaczone jako{' '}
+                  <strong>{PL_DATA_QUALITY_LABELS.INFERRED}</strong> są estymacjami i nie są promowane do{' '}
+                  <strong>{PL_DATA_QUALITY_LABELS.VERIFIED}</strong> bez potwierdzenia źródłowego.
                 </span>
               </div>
 
@@ -211,6 +236,54 @@ export const ReportsView: React.FC = () => {
                 </div>
               </div>
 
+              {/* Knowledge Center Citations Section */}
+              {activeReport.knowledgeVerificationSummary && (
+                <div className="win95-sunken bg-white p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-[#1B365D]">
+                      ŹRÓDŁA I CYTOWANIA Z CENTRUM WIEDZY
+                    </div>
+                    <span className="text-[10px] font-mono text-[#525252]">
+                      {activeReport.knowledgeVerificationSummary}
+                    </span>
+                  </div>
+
+                  {(!activeReport.knowledgeCitations ||
+                    activeReport.knowledgeCitations.length === 0) ? (
+                    <div className="text-xs text-[#525252]">
+                      Brak załączonych cytowań z Centrum Wiedzy w tym raporcie.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[#EAEAEA]">
+                      {activeReport.knowledgeCitations.map((cit, idx) => (
+                        <div key={idx} className="py-2 text-xs space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-[2px] ${
+                                cit.citationStatus === 'CITATION_VERIFIED'
+                                  ? 'bg-[#E6F4EA] text-[#16803C] border-[#16803C]'
+                                  : cit.citationStatus === 'CITATION_UNVERIFIED'
+                                  ? 'bg-[#FDF5E6] text-[#9A6700] border-[#D99B20]'
+                                  : 'bg-[#FBEAEA] text-[#C83B35] border-[#C83B35]'
+                              }`}
+                            >
+                              {PL_CITATION_STATUS_LABELS[cit.citationStatus]}
+                            </span>
+                            <span className="font-bold text-[#202020]">{cit.documentTitle}</span>
+                            <span className="font-mono text-[10px] text-[#525252]">
+                              ({cit.originalFileName}) · Strona {cit.pageNumber} · {cit.sectionTitle}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#303030] border-l-2 border-[#84CC16] pl-2">
+                            {cit.excerpt}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Conclusions & Recommendations */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="win95-sunken p-3 bg-white">
@@ -237,7 +310,7 @@ export const ReportsView: React.FC = () => {
                   onClick={() => setActiveModule('COMMAND_CENTER')}
                   className="win95-btn px-2.5 py-1 text-[11px]"
                 >
-                  Wróć do Command Center
+                  Wróć do Centrum Dowodzenia
                 </button>
               </div>
             </div>

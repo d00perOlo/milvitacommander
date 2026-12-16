@@ -2,6 +2,11 @@ import React, { useEffect } from 'react';
 import { ArrowLeftRight, Bot, Clock, Database, Terminal, X } from 'lucide-react';
 import { useCommander } from '../../context/CommanderContext';
 import { AgentStatusBadge, DataQualityBadge } from '../common/StatusBadges';
+import {
+  PL_CITATION_STATUS_LABELS,
+  PL_OUTCOME_LABELS,
+  translateSourceLabelPl,
+} from '../../utils/labelsPl';
 
 export const AgentDetailModal: React.FC = () => {
   const { selectedAgentId, closeAgentDetail, agents } = useCommander();
@@ -75,7 +80,7 @@ export const AgentDetailModal: React.FC = () => {
                 <div>
                   <span className="font-semibold text-[#525252]">Zadanie: </span>
                   <span className="text-[#202020]">
-                    {agent.currentTask || 'Brak aktywnego zadania (IDLE)'}
+                    {agent.currentTask || 'Brak aktywnego zadania (gotowy)'}
                   </span>
                 </div>
                 <div>
@@ -122,6 +127,21 @@ export const AgentDetailModal: React.FC = () => {
                 <div className="pt-1 text-[10px] font-mono text-[#525252]">
                   Źródła: {agent.dataSources.join(' · ')}
                 </div>
+                {agent.knowledgeCitations && agent.knowledgeCitations.length > 0 && (
+                  <div className="pt-1.5 border-t border-[#EAEAEA] space-y-1">
+                    <div className="text-[10px] font-mono font-bold text-[#1B365D]">
+                      CYTOWANIA Z CENTRUM WIEDZY ({agent.knowledgeCitations.length}):
+                    </div>
+                    {agent.knowledgeCitations.map((cit, idx) => (
+                      <div key={idx} className="text-[10px] bg-[#F6F9FC] p-1 border border-[#D4DFEC]">
+                        <span className="font-mono font-bold text-[#1B365D]">
+                          {cit.originalFileName} (str. {cit.pageNumber}) [{PL_CITATION_STATUS_LABELS[cit.citationStatus]}]
+                        </span>
+                        <div className="text-[#303030] line-clamp-2 mt-0.5">{cit.excerpt}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -143,12 +163,12 @@ export const AgentDetailModal: React.FC = () => {
             <div className="win95-raised p-2.5 bg-[#F4F4F4] space-y-1.5">
               <div className="text-[11px] font-mono font-bold text-[#202020] flex items-center gap-1.5">
                 <ArrowLeftRight className="w-3.5 h-3.5 text-[#1B365D]" />
-                <span>KOMUNIKACJA Z AI ORCHESTRATOR</span>
+                <span>KOMUNIKACJA Z ORKIESTRATOREM AI</span>
               </div>
               <div className="win95-sunken p-2 bg-white h-40 overflow-y-auto divide-y divide-[#EAEAEA]">
                 {agent.communications.length === 0 ? (
                   <div className="text-xs text-[#525252] p-2">
-                    Brak komunikatów w bieżącej sesji. Uruchom scenariusz w Command Center.
+                    Brak komunikatów w bieżącej sesji. Uruchom scenariusz w Centrum Dowodzenia.
                   </div>
                 ) : (
                   agent.communications.map((c, idx) => (
@@ -156,8 +176,8 @@ export const AgentDetailModal: React.FC = () => {
                       <div className="flex items-center justify-between font-mono text-[10px] text-[#525252]">
                         <span className="font-bold text-[#1B365D]">
                           {c.direction === 'INBOUND'
-                            ? `${c.peer} → ${agent.name}`
-                            : `${agent.name} → ${c.peer}`}
+                            ? `${translateSourceLabelPl(c.peer)} → ${agent.name}`
+                            : `${agent.name} → ${translateSourceLabelPl(c.peer)}`}
                         </span>
                         <span>{c.timestamp}</span>
                       </div>
@@ -185,7 +205,7 @@ export const AgentDetailModal: React.FC = () => {
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-[#C0C0C0] font-mono text-[11px] text-[#525252]">
-                      <th className="py-1 pr-2">Execution ID</th>
+                      <th className="py-1 pr-2">ID wykonania</th>
                       <th className="py-1 pr-2">Polecenie</th>
                       <th className="py-1 pr-2">Czas</th>
                       <th className="py-1 pr-2">Status</th>
@@ -203,7 +223,7 @@ export const AgentDetailModal: React.FC = () => {
                           {h.durationSec}s
                         </td>
                         <td className="py-1.5 pr-2 font-mono text-[10px] font-bold">
-                          {h.outcome}
+                          {PL_OUTCOME_LABELS[h.outcome]}
                         </td>
                         <td className="py-1.5 text-[#404040]">{h.summary}</td>
                       </tr>

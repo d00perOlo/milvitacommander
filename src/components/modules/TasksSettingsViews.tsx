@@ -4,6 +4,12 @@ import { useCommander } from '../../context/CommanderContext';
 import { AgentId, ConnectionState, ModuleId, OperationalTask } from '../../types/milvita';
 import { ConnectionTag, DemoModeNotice } from '../common/StatusBadges';
 import { Win95Window } from '../common/Win95Window';
+import {
+  PL_AGENT_NAMES,
+  PL_CONNECTION_LABELS,
+  PL_PRIORITY_LABELS,
+  PL_TASK_STATUS_LABELS,
+} from '../../utils/labelsPl';
 
 export const TasksView: React.FC = () => {
   const { tasks, toggleTaskStatus, addTask, agents } = useCommander();
@@ -23,7 +29,7 @@ export const TasksView: React.FC = () => {
 
   return (
     <div className="space-y-3">
-      <DemoModeNotice contextLabel="TASKS — KOLEJKA ZADAŃ OPERACYJNYCH" />
+      <DemoModeNotice contextLabel="ZADANIA — KOLEJKA ZADAŃ OPERACYJNYCH" />
 
       <Win95Window
         title="ZADANIA OPERACYJNE ZESPOŁU MILVITA"
@@ -35,10 +41,10 @@ export const TasksView: React.FC = () => {
             className="win95-sunken px-2 py-0.5 text-[11px] text-[#202020]"
           >
             <option value="ALL">Wszystkie</option>
-            <option value="OPEN">OPEN</option>
-            <option value="IN_PROGRESS">IN_PROGRESS</option>
-            <option value="AWAITING_APPROVAL">AWAITING_APPROVAL</option>
-            <option value="DONE">DONE</option>
+            <option value="OPEN">{PL_TASK_STATUS_LABELS.OPEN}</option>
+            <option value="IN_PROGRESS">{PL_TASK_STATUS_LABELS.IN_PROGRESS}</option>
+            <option value="AWAITING_APPROVAL">{PL_TASK_STATUS_LABELS.AWAITING_APPROVAL}</option>
+            <option value="DONE">{PL_TASK_STATUS_LABELS.DONE}</option>
           </select>
         }
       >
@@ -66,10 +72,10 @@ export const TasksView: React.FC = () => {
             onChange={(e) => setNewPriority(e.target.value as OperationalTask['priority'])}
             className="win95-sunken px-2 py-1 text-xs"
           >
-            <option value="CRITICAL">CRITICAL</option>
-            <option value="HIGH">HIGH</option>
-            <option value="MEDIUM">MEDIUM</option>
-            <option value="LOW">LOW</option>
+            <option value="CRITICAL">{PL_PRIORITY_LABELS.CRITICAL}</option>
+            <option value="HIGH">{PL_PRIORITY_LABELS.HIGH}</option>
+            <option value="MEDIUM">{PL_PRIORITY_LABELS.MEDIUM}</option>
+            <option value="LOW">{PL_PRIORITY_LABELS.LOW}</option>
           </select>
           <button type="submit" className="win95-btn-lime px-3 py-1 text-xs">
             <Plus className="w-3.5 h-3.5" />
@@ -111,14 +117,16 @@ export const TasksView: React.FC = () => {
                           : 'text-[#404040]'
                       }
                     >
-                      {t.priority}
+                      {PL_PRIORITY_LABELS[t.priority]}
                     </span>
                   </td>
                   <td className="py-2 px-2.5 font-mono tabular-nums">{t.dueDate}</td>
                   <td className="py-2 px-2.5 font-mono text-[11px]">
-                    {t.assignedAgent.replace('_AGENT', '')}
+                    {PL_AGENT_NAMES[t.assignedAgent]}
                   </td>
-                  <td className="py-2 px-2.5 font-mono text-[11px] font-bold">{t.status}</td>
+                  <td className="py-2 px-2.5 font-mono text-[11px] font-bold">
+                    {PL_TASK_STATUS_LABELS[t.status]}
+                  </td>
                   <td className="py-2 px-2.5">
                     <button
                       onClick={() => toggleTaskStatus(t.id)}
@@ -138,21 +146,21 @@ export const TasksView: React.FC = () => {
 };
 
 export const SettingsView: React.FC = () => {
-  const { connections, setConnectionState, resetDemoWorkspace } = useCommander();
+  const { connections, setConnectionState, resetDemoWorkspace, setActiveModule } = useCommander();
   const [resetDone, setResetDone] = useState(false);
 
   const states: ConnectionState[] = ['DEMO', 'ONLINE', 'OFFLINE', 'ERROR', 'UNKNOWN'];
   const adapters: { key: keyof typeof connections; label: string; desc: string }[] = [
-    { key: 'system', label: 'System Status', desc: 'Rdzeń wykonawczy MILVITA COMMANDER' },
-    { key: 'apiGateway', label: 'API Gateway', desc: 'Brama REST / SSE (bez kluczy w przeglądarce)' },
-    { key: 'make', label: 'Make Scenarios', desc: 'Orkiestracja webhooków i scenariuszy workflow' },
-    { key: 'airtable', label: 'Airtable Base', desc: 'Dane operacyjne MASTER SKU, BOM, dostawcy' },
-    { key: 'shopify', label: 'Shopify Storefront', desc: 'Zamówienia D2C i synchronizacja produktów' },
+    { key: 'system', label: 'Status systemu', desc: 'Rdzeń wykonawczy MILVITA COMMANDER' },
+    { key: 'apiGateway', label: 'Brama API', desc: 'Brama REST / SSE (bez kluczy w przeglądarce)' },
+    { key: 'make', label: 'Scenariusze Make', desc: 'Orkiestracja webhooków i scenariuszy workflow' },
+    { key: 'airtable', label: 'Baza Airtable', desc: 'Dane operacyjne MASTER SKU, BOM, dostawcy' },
+    { key: 'shopify', label: 'Sklep Shopify', desc: 'Zamówienia D2C i synchronizacja produktów' },
   ];
 
   return (
     <div className="space-y-3">
-      <DemoModeNotice contextLabel="SETTINGS — KONFIGURACJA SYSTEMU, ADAPTERÓW I UPRAWNIEŃ" />
+      <DemoModeNotice contextLabel="USTAWIENIA — KONFIGURACJA SYSTEMU, ADAPTERÓW I UPRAWNIEŃ" />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <Win95Window
@@ -161,7 +169,7 @@ export const SettingsView: React.FC = () => {
         >
           <div className="space-y-2.5">
             <p className="text-xs text-[#404040]">
-              W trybie prototypowym możesz przełączać statusy poszczególnych połączeń (ONLINE / OFFLINE / DEMO / ERROR / UNKNOWN), aby przetestować zachowanie paska stanu i obsługę braku połączenia. Żadne klucze API nie są przechowywane we frontendzie.
+              W trybie prototypowym możesz przełączać statusy poszczególnych połączeń (AKTYWNE / OFFLINE / DEMO / BŁĄD / NIEZNANY), aby przetestować zachowanie paska stanu i obsługę braku połączenia. Żadne klucze API nie są przechowywane we frontendzie.
             </p>
             <div className="win95-sunken bg-white divide-y divide-[#EAEAEA]">
               {adapters.map((ad) => {
@@ -190,7 +198,7 @@ export const SettingsView: React.FC = () => {
                       >
                         {states.map((st) => (
                           <option key={st} value={st}>
-                            {st}
+                            {PL_CONNECTION_LABELS[st]}
                           </option>
                         ))}
                       </select>
@@ -205,38 +213,47 @@ export const SettingsView: React.FC = () => {
         <Win95Window title="ARCHITEKTURA DOCELOWA I BEZPIECZEŃSTWO">
           <div className="space-y-3 text-xs">
             <div className="win95-sunken p-3 bg-[#141920] text-[#E6EDF3] font-mono text-[11px] space-y-1">
-              <div className="text-[#84CC16] font-bold">PIPELINE PRODUKCYJNY (READY):</div>
+              <div className="text-[#84CC16] font-bold">SCHEMAT PRODUKCYJNY (GOTOWY):</div>
               <div>Frontend (MILVITA COMMANDER PWA)</div>
               <div>  ↓ HTTPS / SSE / WebSocket</div>
-              <div>API Gateway (Auth + Secret Vault)</div>
+              <div>Brama API (Autoryzacja + Magazyn sekretów)</div>
               <div>  ↓ Webhook / REST</div>
-              <div>Make (Workflow Orchestrator)</div>
+              <div>Make (Orkiestrator przepływów)</div>
               <div>  ↓</div>
-              <div>Airtable / Shopify / AI Agents</div>
+              <div>Airtable / Shopify / Agenci AI</div>
             </div>
 
             <div className="win95-sunken p-2.5 bg-white space-y-1.5">
               <div className="font-bold text-[#202020]">Uprawnienia i role (DEMO):</div>
               <div className="text-[11px] text-[#404040]">
-                • <strong>Operator Zarządu</strong>: wydawanie poleceń, zatwierdzanie zmian MASTER SKU, cen, zakupów oraz ofert MON w Approval Center.
+                • <strong>Operator Zarządu</strong>: wydawanie poleceń, zatwierdzanie zmian MASTER SKU, cen, zakupów oraz ofert MON w Centrum Akceptacji.
               </div>
               <div className="text-[11px] text-[#404040]">
                 • <strong>Agenci AI</strong>: wyłącznie tryb odczytu i przygotowania propozycji — brak prawa do autonomicznego zapisu krytycznego.
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <button
-                onClick={() => {
-                  resetDemoWorkspace();
-                  setResetDone(true);
-                  window.setTimeout(() => setResetDone(false), 3000);
-                }}
-                className="win95-btn px-3 py-1.5 text-xs"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Resetuj dane DEMO w localStorage</span>
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveModule('ROADMAP')}
+                  className="win95-btn-primary px-3 py-1.5 text-xs"
+                >
+                  <span>Wykres Gantta P0–P2</span>
+                </button>
+                <button
+                  onClick={() => {
+                    resetDemoWorkspace();
+                    setResetDone(true);
+                    window.setTimeout(() => setResetDone(false), 3000);
+                  }}
+                  className="win95-btn px-3 py-1.5 text-xs"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Resetuj dane DEMO w localStorage</span>
+                </button>
+              </div>
               {resetDone && (
                 <span className="text-xs font-mono text-[#16803C] font-bold">
                   Przywrócono stan początkowy!

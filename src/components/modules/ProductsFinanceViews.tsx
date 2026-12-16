@@ -3,6 +3,7 @@ import { Activity, Package, Play, ShieldCheck } from 'lucide-react';
 import { useCommander } from '../../context/CommanderContext';
 import { DataQualityBadge, DemoModeNotice } from '../common/StatusBadges';
 import { Win95Window } from '../common/Win95Window';
+import { PL_PRODUCT_STATUS_LABELS } from '../../utils/labelsPl';
 
 export const ProductsView: React.FC = () => {
   const { products, executeCommand, proposeApproval, setActiveModule } = useCommander();
@@ -17,20 +18,20 @@ export const ProductsView: React.FC = () => {
       title: `Aktualizacja karty MASTER SKU: ${activeProduct.name} (${activeProduct.masterSku})`,
       targetRecord: `MASTER SKU: ${activeProduct.masterSku}`,
       proposedChange: 'Zatwierdzenie bieżącego zestawu BOM i kaloryczności do synchronizacji Airtable/Shopify',
-      currentValue: `Kompletność ${activeProduct.dataCompleteness}% · Status: ${activeProduct.status}`,
-      newValue: 'Status: ACTIVE · Gotowy do publikacji produkcyjnej',
+      currentValue: `Kompletność ${activeProduct.dataCompleteness}% · Status: ${PL_PRODUCT_STATUS_LABELS[activeProduct.status]}`,
+      newValue: 'Status: AKTYWNY · Gotowy do publikacji produkcyjnej',
       proposedByAgent: 'PRODUCT_AGENT',
       executionId: 'MANUAL-UI',
-      rationale: 'Inicjacja ręcznego przeglądu MASTER SKU z modułu PRODUCTS.',
+      rationale: 'Inicjacja ręcznego przeglądu MASTER SKU z modułu PRODUKTY.',
       sourceData: [`Airtable: BOM ${activeProduct.masterSku} (DEMO)`],
-      consequences: 'Zmiana wymaga akceptacji w Approval Center przed zapisem w Airtable.',
+      consequences: 'Zmiana wymaga akceptacji w Centrum Akceptacji przed zapisem w Airtable.',
     });
     setActiveModule('APPROVAL_CENTER');
   };
 
   return (
     <div className="space-y-3">
-      <DemoModeNotice contextLabel="PRODUCTS — KATALOG MASTER SKU, BOM I WARTOŚCI ODŻYWCZE" />
+      <DemoModeNotice contextLabel="PRODUKTY — KATALOG MASTER SKU, BOM I WARTOŚCI ODŻYWCZE" />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
         <Win95Window
@@ -195,7 +196,7 @@ export const FinanceView: React.FC = () => {
 
   return (
     <div className="space-y-3">
-      <DemoModeNotice contextLabel="FINANCE — KOSZTY JEDNOSTKOWE, MARŻE I RENTOWNOŚĆ PRODUKTÓW" />
+      <DemoModeNotice contextLabel="FINANSE — KOSZTY JEDNOSTKOWE, MARŻE I RENTOWNOŚĆ PRODUKTÓW" />
 
       <Win95Window
         title="ANALIZA RENTOWNOŚCI PORTFELA MILVITA"
@@ -249,7 +250,7 @@ export const FinanceView: React.FC = () => {
                         lowMargin ? 'text-[#C83B35]' : 'text-[#16803C]'
                       }`}
                     >
-                      {p.marginPercent.toFixed(1)}% {lowMargin ? '(ALERT)' : ''}
+                      {p.marginPercent.toFixed(1)}% {lowMargin ? '(OSTRZEŻENIE)' : ''}
                     </td>
                     <td className="py-2 px-2.5 text-right font-mono tabular-nums">
                       {profit.toFixed(2)} PLN

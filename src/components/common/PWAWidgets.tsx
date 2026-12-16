@@ -75,7 +75,7 @@ export const OfflineIndicator: React.FC = () => {
     <div className="fixed bottom-10 right-4 z-50 win95-window px-3 py-2 flex items-center gap-2 bg-[#FDF5E6] border-[#D99B20]">
       <WifiOff className="w-4 h-4 text-[#C83B35]" />
       <span className="text-xs font-semibold text-[#202020]">
-        Tryb Offline — aplikacja działa na danych lokalnych.
+        Tryb offline — aplikacja działa na danych lokalnych.
       </span>
     </div>
   );

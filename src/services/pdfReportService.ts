@@ -7,6 +7,12 @@ import type {
   TDocumentDefinitions,
 } from 'pdfmake/interfaces';
 import { AIAgent, DataQualityTag, ReportDocument } from '../types/milvita';
+import {
+  PL_AGENT_NAMES,
+  PL_CITATION_STATUS_LABELS,
+  PL_DATA_QUALITY_LABELS,
+  PL_VERIFICATION_STATUS_LABELS,
+} from '../utils/labelsPl';
 
 let fontsRegistered = false;
 
@@ -62,7 +68,7 @@ export async function downloadReportAsPdf(
   const pm = getPdfMake();
 
   const agentNames = report.agents
-    .map((id) => agents.find((a) => a.id === id)?.name || id)
+    .map((id) => PL_AGENT_NAMES[id] || agents.find((a) => a.id === id)?.name || id)
     .join(', ');
 
   const findingsRows: TableCell[][] = [
@@ -92,7 +98,7 @@ export async function downloadReportAsPdf(
             { text: f.title, style: 'cellBold', fillColor: rowBg },
             { text: f.value, style: 'cellValue', fillColor: rowBg },
             {
-              text: f.quality,
+              text: PL_DATA_QUALITY_LABELS[f.quality] ?? f.quality,
               style: 'qualityTag',
               color: qStyle.color,
               fillColor: qStyle.bg,
@@ -118,7 +124,7 @@ export async function downloadReportAsPdf(
       title: `${report.id} — ${report.title}`,
       author: 'MILVITA COMMANDER',
       subject: report.sourceCommand,
-      creator: 'MILVITA COMMANDER Report Center',
+      creator: 'MILVITA COMMANDER — Centrum Raportów',
     },
     defaultStyle: {
       font: 'Roboto',
@@ -168,7 +174,7 @@ export async function downloadReportAsPdf(
                 margin: [0, 2, 0, 2],
               },
               {
-                text: 'MILVITA COMMANDER — REPORT CENTER',
+                text: 'MILVITA COMMANDER — CENTRUM RAPORTÓW',
                 bold: true,
                 fontSize: 10.5,
                 color: '#FFFFFF',
@@ -208,7 +214,7 @@ export async function downloadReportAsPdf(
             [
               { text: 'ID RAPORTU', style: 'metaLabel' },
               { text: report.id, style: 'metaValueBold' },
-              { text: 'EXECUTION ID', style: 'metaLabel' },
+              { text: 'ID WYKONANIA', style: 'metaLabel' },
               { text: report.executionId, style: 'metaValueBold' },
             ],
             [
@@ -216,7 +222,9 @@ export async function downloadReportAsPdf(
               { text: report.createdAt, style: 'metaValue' },
               { text: 'STATUS WERYFIKACJI', style: 'metaLabel' },
               {
-                text: report.verificationStatus,
+                text:
+                  PL_VERIFICATION_STATUS_LABELS[report.verificationStatus] ??
+                  report.verificationStatus,
                 bold: true,
                 fontSize: 8.5,
                 color: VERIFICATION_COLOR[report.verificationStatus],
@@ -274,7 +282,7 @@ export async function downloadReportAsPdf(
             ],
             [
               {
-                text: 'REGUŁA AUDITOR AGENT: Dane oznaczone jako INFERRED są estymacjami i nie są promowane do statusu VERIFIED bez potwierdzenia źródłowego.',
+                text: 'REGUŁA AGENTA AUDYTORA: Dane oznaczone jako OSZACOWANE są estymacjami i nie są promowane do statusu POTWIERDZONE bez potwierdzenia źródłowego.',
                 fontSize: 7.5,
                 color: '#235789',
                 fillColor: '#F6F9FC',
@@ -332,6 +340,48 @@ export async function downloadReportAsPdf(
         layout: win95GridLayout,
         margin: [0, 0, 0, 10],
       },
+
+      // Knowledge Center Citations Table (when attached)
+      ...(report.knowledgeCitations && report.knowledgeCitations.length > 0
+        ? [
+            {
+              text: 'CYTOWANIA I ŹRÓDŁA Z CENTRUM WIEDZY',
+              style: 'blockLabel',
+              margin: [0, 0, 0, 4] as [number, number, number, number],
+            },
+            {
+              table: {
+                headerRows: 1,
+                dontBreakRows: true,
+                widths: ['26%', '12%', '18%', '44%'],
+                body: [
+                  [
+                    { text: 'DOKUMENT', style: 'tableHeader' },
+                    { text: 'STRONA', style: 'tableHeader', alignment: 'center' as const },
+                    { text: 'STATUS', style: 'tableHeader', alignment: 'center' as const },
+                    { text: 'FRAGMENT', style: 'tableHeader' },
+                  ],
+                  ...report.knowledgeCitations.map((cit, idx): TableCell[] => {
+                    const rowBg = idx % 2 === 1 ? '#F7F8FA' : '#FFFFFF';
+                    return [
+                      { text: `${cit.documentTitle} (${cit.originalFileName})`, style: 'cellBold', fillColor: rowBg },
+                      { text: `Str. ${cit.pageNumber}`, style: 'cellValue', alignment: 'center', fillColor: rowBg },
+                      {
+                        text: PL_CITATION_STATUS_LABELS[cit.citationStatus] ?? cit.citationStatus,
+                        style: 'qualityTag',
+                        alignment: 'center',
+                        fillColor: rowBg,
+                      },
+                      { text: cit.excerpt, style: 'cellMuted', fillColor: rowBg },
+                    ];
+                  }),
+                ],
+              },
+              layout: win95GridLayout,
+              margin: [0, 0, 0, 10] as [number, number, number, number],
+            },
+          ]
+        : []),
 
       // Data Sources Footer Table
       {

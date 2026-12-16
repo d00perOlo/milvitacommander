@@ -1,15 +1,31 @@
 import 'dotenv/config';
 import express from 'express';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createKnowledgeRouter } from './server/knowledge/router.ts';
 
-const PORT = Number(process.env.PORT || 3000);
+function resolvePort(): number {
+  const portFlagIdx = process.argv.indexOf('--port');
+  if (portFlagIdx !== -1 && process.argv[portFlagIdx + 1]) {
+    const parsed = Number(process.argv[portFlagIdx + 1]);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  if (process.env.NODE_ENV === 'production' && process.env.PORT) {
+    const parsed = Number(process.env.PORT);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return 3000;
+}
+
+const PORT = resolvePort();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export async function createServerApp() {
   const app = express();
+  app.set('trust proxy', 1);
+  const httpServer = http.createServer(app);
 
   app.use(express.json({ limit: '1mb' }));
 
@@ -28,15 +44,39 @@ export async function createServerApp() {
       res.sendFile(path.resolve(distDir, 'index.html'));
     });
   } else {
+    const cleanupSwScript = `
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((k) => caches.delete(k)));
+    await self.registration.unregister();
+    const clients = await self.clients.matchAll({ type: 'window' });
+    clients.forEach((c) => c.navigate(c.url));
+  })());
+});
+`.trim();
+
+    app.get(['/dev-sw.js', '/sw.js'], (_req, res) => {
+      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.send(cleanupSwScript);
+    });
+
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'custom',
+      server: {
+        middlewareMode: { server: httpServer },
+        hmr: { server: httpServer },
+        ws: { server: httpServer },
+        allowedHosts: true,
+      },
+      appType: 'spa',
     });
     app.use(vite.middlewares);
   }
 
-  return app;
+  return { app, httpServer };
 }
 
 const isDirectEntry =
@@ -44,8 +84,8 @@ const isDirectEntry =
 
 if (isDirectEntry && process.env.MILVITA_NO_LISTEN !== '1') {
   createServerApp()
-    .then((app) => {
-      app.listen(PORT, '0.0.0.0', () => {
+    .then(({ httpServer }) => {
+      httpServer.listen(PORT, '0.0.0.0', () => {
         console.log(`[MILVITA SERVER] Running on http://0.0.0.0:${PORT}`);
       });
     })

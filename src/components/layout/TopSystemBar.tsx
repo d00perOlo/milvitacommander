@@ -1,18 +1,22 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Bell, Cpu, Menu, Search, User, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Menu, Search, User, X } from 'lucide-react';
 import { useCommander } from '../../context/CommanderContext';
-import { ConnectionTag } from '../common/StatusBadges';
-import { PWAInstallButton } from '../common/PWAWidgets';
 import { ModuleId } from '../../types/milvita';
+import { PWAInstallButton } from '../common/PWAWidgets';
+import { ConnectionTag } from '../common/StatusBadges';
+import { Win95PixelIcon } from '../common/Win95PixelIcon';
+import { PL_ROLE_LABELS } from '../../utils/labelsPl';
 
 interface TopSystemBarProps {
   onToggleMobileNav: () => void;
   mobileNavOpen: boolean;
+  onOpenCommandPalette: () => void;
 }
 
 export const TopSystemBar: React.FC<TopSystemBarProps> = ({
   onToggleMobileNav,
   mobileNavOpen,
+  onOpenCommandPalette,
 }) => {
   const {
     connections,
@@ -20,21 +24,14 @@ export const TopSystemBar: React.FC<TopSystemBarProps> = ({
     globalSearch,
     setGlobalSearch,
     setActiveModule,
-    products,
-    reports,
-    suppliers,
-    tenders,
-    openAgentDetail,
-    setSelectedReportId,
     notifications,
     markAllNotificationsRead,
+    knowledgeUser,
   } = useCommander();
 
   const [now, setNow] = useState(() => new Date());
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [searchFocused, setSearchFocused] = useState(false);
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
@@ -46,8 +43,6 @@ export const TopSystemBar: React.FC<TopSystemBarProps> = ({
       if (e.key === 'Escape') {
         setNotifOpen(false);
         setProfileOpen(false);
-        setSearchFocused(false);
-        setMobileSearchOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -60,99 +55,6 @@ export const TopSystemBar: React.FC<TopSystemBarProps> = ({
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
-  const searchResults = useMemo(() => {
-    const q = globalSearch.trim().toLowerCase();
-    if (q.length < 2) return [];
-
-    const items: { label: string; sub: string; action: () => void }[] = [];
-
-    products.forEach((p) => {
-      if (p.name.toLowerCase().includes(q) || p.masterSku.toLowerCase().includes(q)) {
-        items.push({
-          label: `${p.masterSku} — ${p.name}`,
-          sub: 'PRODUCTS',
-          action: () => setActiveModule('PRODUCTS'),
-        });
-      }
-    });
-
-    agents.forEach((a) => {
-      if (a.name.toLowerCase().includes(q) || a.specialization.toLowerCase().includes(q)) {
-        items.push({
-          label: a.name,
-          sub: 'AI AGENTS',
-          action: () => {
-            setActiveModule('AI_AGENTS');
-            openAgentDetail(a.id);
-          },
-        });
-      }
-    });
-
-    reports.forEach((r) => {
-      if (r.title.toLowerCase().includes(q) || r.id.toLowerCase().includes(q)) {
-        items.push({
-          label: `${r.id}: ${r.title}`,
-          sub: 'REPORTS',
-          action: () => {
-            setSelectedReportId(r.id);
-            setActiveModule('REPORTS');
-          },
-        });
-      }
-    });
-
-    suppliers.forEach((s) => {
-      if (s.name.toLowerCase().includes(q)) {
-        items.push({
-          label: s.name,
-          sub: 'SUPPLIERS',
-          action: () => setActiveModule('SUPPLIERS'),
-        });
-      }
-    });
-
-    tenders.forEach((t) => {
-      if (t.referenceNumber.toLowerCase().includes(q) || t.title.toLowerCase().includes(q)) {
-        items.push({
-          label: `${t.referenceNumber} — ${t.authority}`,
-          sub: 'PROCUREMENT / MON',
-          action: () => setActiveModule('PROCUREMENT_MON'),
-        });
-      }
-    });
-
-    if (
-      'knowledge center baza wiedzy dokumenty pdf docx txt gemini file search'.includes(q) ||
-      q.includes('wiedza') ||
-      q.includes('dokum') ||
-      q.includes('pdf')
-    ) {
-      items.push({
-        label: 'Knowledge Center — Baza wiedzy i dokumenty PDF / DOCX / TXT',
-        sub: 'KNOWLEDGE CENTER',
-        action: () => setActiveModule('KNOWLEDGE_CENTER'),
-      });
-    }
-
-    return items.slice(0, 7);
-  }, [
-    globalSearch,
-    products,
-    agents,
-    reports,
-    suppliers,
-    tenders,
-    setActiveModule,
-    openAgentDetail,
-    setSelectedReportId,
-  ]);
-
-  const dateText = now.toLocaleDateString('pl-PL', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
   const timeText = now.toLocaleTimeString('pl-PL', {
     hour: '2-digit',
     minute: '2-digit',
@@ -165,91 +67,96 @@ export const TopSystemBar: React.FC<TopSystemBarProps> = ({
   };
 
   return (
-    <header className="win95-raised px-2.5 sm:px-3 py-1.5 flex items-center justify-between gap-2 sm:gap-4 shrink-0 z-30 relative">
+    <header className="win95-raised px-2.5 sm:px-3 py-1 flex items-center justify-between gap-2 sm:gap-3 shrink-0 z-30 relative">
       {/* Left: Mobile toggle + Brand */}
       <div className="flex items-center gap-2 min-w-0 shrink-0">
         <button
           onClick={onToggleMobileNav}
-          className="lg:hidden win95-btn p-1.5"
+          className="lg:hidden win95-btn p-1"
           aria-label="Otwórz menu nawigacji"
         >
           {mobileNavOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
         </button>
 
-        <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveModule('OVERVIEW')}
+          className="flex items-center gap-2 text-left whitespace-nowrap shrink-0 cursor-pointer"
+          title="Przejdź do Przeglądu"
+        >
           <div className="w-6 h-6 bg-[#1B365D] border border-[#0C1B33] flex items-center justify-center rounded-[2px] shrink-0">
             <span className="text-[#84CC16] font-mono font-bold text-xs">M</span>
           </div>
-          <span className="text-xs sm:text-sm font-bold tracking-wide text-[#202020] whitespace-nowrap">
+          <Win95PixelIcon name="workstation" size={16} className="hidden sm:inline-block" />
+          <span className="text-xs sm:text-[13px] font-bold tracking-wide text-[#202020]">
             MILVITA COMMANDER
           </span>
-        </div>
+        </button>
       </div>
 
-      {/* Center: Global Search */}
-      <div className="relative flex-1 max-w-md hidden md:block">
-        <div className="win95-sunken flex items-center px-2 py-1 gap-1.5">
+      {/* Center: Compact Global Search linked to Command Palette */}
+      <div className="relative flex-1 max-w-sm hidden md:block">
+        <div className="win95-sunken flex items-center px-2 py-0.5 gap-1.5">
           <Search className="w-3.5 h-3.5 text-[#525252] shrink-0" />
           <input
             type="text"
             value={globalSearch}
-            onChange={(e) => setGlobalSearch(e.target.value)}
-            onFocus={() => setSearchFocused(true)}
-            onBlur={() => window.setTimeout(() => setSearchFocused(false), 180)}
-            placeholder="Szukaj SKU, agentów, raportów, przetargów..."
-            className="w-full bg-transparent text-xs text-[#202020] placeholder-[#707070] focus:outline-none"
+            onClick={onOpenCommandPalette}
+            onChange={(e) => {
+              setGlobalSearch(e.target.value);
+              onOpenCommandPalette();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                onOpenCommandPalette();
+              }
+            }}
+            placeholder="Szukaj i uruchom (Ctrl+K lub /)..."
+            aria-label="Szukaj i uruchom w palecie poleceń"
+            className="w-full bg-transparent text-xs text-[#202020] placeholder-[#707070] focus:outline-none cursor-pointer"
           />
-          {globalSearch && (
+          {globalSearch ? (
             <button
+              type="button"
               onClick={() => setGlobalSearch('')}
-              className="text-[#525252] hover:text-[#202020] text-[10px] font-mono"
+              className="text-[#525252] hover:text-[#202020] text-[10px] font-mono shrink-0"
             >
-              CLR
+              WYCZYŚĆ
             </button>
+          ) : (
+            <kbd className="px-1 py-0.5 bg-[#E8E8E8] border border-[#B8B8B8] rounded-[2px] text-[9px] font-mono text-[#404040] shrink-0">
+              Ctrl+K
+            </kbd>
           )}
         </div>
 
-        {searchFocused && searchResults.length > 0 && (
-          <div className="absolute left-0 right-0 top-full mt-1 win95-window z-50 p-1">
-            {searchResults.map((res, idx) => (
-              <button
-                key={idx}
-                onMouseDown={() => {
-                  res.action();
-                  setGlobalSearch('');
-                }}
-                className="w-full text-left px-2.5 py-1.5 hover:bg-[#1B365D] hover:text-white flex items-center justify-between gap-2 text-xs rounded-[2px]"
-              >
-                <span className="truncate font-medium">{res.label}</span>
-                <span className="text-[10px] font-mono opacity-75 shrink-0">{res.sub}</span>
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
-      {/* Right: Mobile Search toggle, Connection, Active Agents, PWA, Notifications, Clock, User */}
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      {/* Right: Status, Active Agents, PWA, Notifications, Clock, Operator */}
+      <div className="flex items-center gap-1.5 shrink-0">
         <button
-          onClick={() => setMobileSearchOpen((v) => !v)}
-          className="md:hidden win95-btn p-1.5"
-          aria-label="Szukaj w systemie"
+          type="button"
+          onClick={onOpenCommandPalette}
+          className="md:hidden win95-btn p-1"
+          aria-label="Szukaj i uruchom"
+          title="Szukaj i uruchom"
         >
           <Search className="w-3.5 h-3.5" />
         </button>
 
-        <div className="hidden sm:flex items-center gap-1.5">
+        <div className="hidden sm:flex items-center">
           <ConnectionTag state={connections.system} />
         </div>
 
         <button
           onClick={() => setActiveModule('AI_AGENTS')}
-          className="win95-btn px-2 py-1 text-[11px] font-mono tabular-nums whitespace-nowrap shrink-0"
-          title="Aktywni agenci AI"
+          className="win95-btn px-2 py-0.5 text-[11px] font-mono tabular-nums whitespace-nowrap shrink-0"
+          title="Przegląd zespołu 8 agentów AI"
         >
-          <Cpu className={`w-3.5 h-3.5 ${activeAgentsCount > 0 ? 'text-[#16803C]' : 'text-[#525252]'}`} />
+          <Win95PixelIcon name="network_pcs" size={14} />
           <span className="hidden sm:inline">Agenci:</span>
-          <span>
+          <span className={activeAgentsCount > 0 ? 'text-[#16803C] font-bold' : ''}>
             {activeAgentsCount}/{agents.length}
           </span>
         </button>
@@ -263,10 +170,10 @@ export const TopSystemBar: React.FC<TopSystemBarProps> = ({
               setNotifOpen((v) => !v);
               setProfileOpen(false);
             }}
-            className="win95-btn px-2 py-1 text-[11px] relative"
+            className="win95-btn px-2 py-0.5 text-[11px] relative whitespace-nowrap shrink-0"
             aria-label="Powiadomienia systemowe"
           >
-            <Bell className="w-3.5 h-3.5" />
+            <Win95PixelIcon name="megaphone" size={14} />
             {unreadCount > 0 && (
               <span className="px-1 bg-[#C83B35] text-white font-mono text-[10px] rounded-[2px] tabular-nums">
                 {unreadCount}
@@ -308,43 +215,58 @@ export const TopSystemBar: React.FC<TopSystemBarProps> = ({
           )}
         </div>
 
-        {/* Date & Time */}
-        <div className="hidden xl:flex win95-sunken px-2 py-1 items-center gap-1.5 font-mono text-[11px] tabular-nums text-[#202020] shrink-0">
-          <span>{dateText}</span>
-          <span className="text-[#808080]">|</span>
+        {/* Compact Workstation Clock */}
+        <div className="hidden xl:flex win95-sunken px-2 py-0.5 items-center gap-1 font-mono text-[11px] tabular-nums text-[#202020] shrink-0">
+          <Win95PixelIcon name="clock" size={13} />
           <span className="font-semibold">{timeText}</span>
         </div>
 
-        {/* User Profile */}
+        {/* Operator Profile */}
         <div className="relative">
           <button
             onClick={() => {
               setProfileOpen((v) => !v);
               setNotifOpen(false);
             }}
-            className="win95-btn px-2 py-1 text-[11px] whitespace-nowrap shrink-0"
+            className="win95-btn px-2 py-0.5 text-[11px] whitespace-nowrap shrink-0"
           >
             <User className="w-3.5 h-3.5 text-[#1B365D]" />
-            <span className="hidden sm:inline">Operator</span>
+            <span className="hidden sm:inline">
+              {knowledgeUser ? knowledgeUser.username : 'Operator'}
+            </span>
           </button>
 
           {profileOpen && (
-            <div className="absolute right-0 top-full mt-1 w-60 win95-window z-50 p-2.5 text-xs space-y-2">
+            <div className="absolute right-0 top-full mt-1 w-64 win95-window z-50 p-2.5 text-xs space-y-2">
               <div className="font-bold text-[#202020]">Operator Zarządu MILVITA</div>
-              <div className="text-[11px] text-[#525252] font-mono">Rola: SUPER_ADMIN (DEMO)</div>
-              <div className="border-t border-[#C0C0C0] pt-2 flex justify-between items-center">
+              <div className="text-[11px] text-[#525252] font-mono">
+                Sesja:{' '}
+                {knowledgeUser
+                  ? `${knowledgeUser.username} (${PL_ROLE_LABELS[knowledgeUser.role]})`
+                  : 'TRYB DEMO'}
+              </div>
+              <div className="border-t border-[#C0C0C0] pt-2 flex justify-between items-center gap-1.5">
+                <button
+                  onClick={() => {
+                    setActiveModule('KNOWLEDGE_CENTER');
+                    setProfileOpen(false);
+                  }}
+                  className="win95-btn px-2 py-1 text-[11px]"
+                >
+                  Baza wiedzy
+                </button>
                 <button
                   onClick={() => {
                     setActiveModule('SETTINGS');
                     setProfileOpen(false);
                   }}
-                  className="win95-btn px-2.5 py-1 text-[11px]"
+                  className="win95-btn px-2 py-1 text-[11px]"
                 >
                   Ustawienia
                 </button>
                 <button
                   onClick={() => setProfileOpen(false)}
-                  className="win95-btn px-2.5 py-1 text-[11px]"
+                  className="win95-btn px-2 py-1 text-[11px]"
                 >
                   Zamknij
                 </button>
@@ -353,50 +275,6 @@ export const TopSystemBar: React.FC<TopSystemBarProps> = ({
           )}
         </div>
       </div>
-
-      {/* Mobile Global Search Bar */}
-      {mobileSearchOpen && (
-        <div className="md:hidden absolute left-0 right-0 top-full win95-window z-40 p-2 space-y-1.5">
-          <div className="win95-sunken flex items-center px-2 py-1 gap-1.5">
-            <Search className="w-3.5 h-3.5 text-[#525252] shrink-0" />
-            <input
-              type="text"
-              autoFocus
-              value={globalSearch}
-              onChange={(e) => setGlobalSearch(e.target.value)}
-              placeholder="Szukaj SKU, agentów, raportów, przetargów..."
-              className="w-full bg-transparent text-xs text-[#202020] placeholder-[#707070] focus:outline-none"
-            />
-            <button
-              onClick={() => {
-                setGlobalSearch('');
-                setMobileSearchOpen(false);
-              }}
-              className="text-[#525252] hover:text-[#202020] text-[10px] font-mono"
-            >
-              Zamknij
-            </button>
-          </div>
-          {searchResults.length > 0 && (
-            <div className="win95-sunken bg-white divide-y divide-[#EAEAEA] max-h-60 overflow-y-auto">
-              {searchResults.map((res, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => {
-                    res.action();
-                    setGlobalSearch('');
-                    setMobileSearchOpen(false);
-                  }}
-                  className="w-full text-left px-2.5 py-1.5 hover:bg-[#1B365D] hover:text-white flex items-center justify-between gap-2 text-xs"
-                >
-                  <span className="truncate font-medium">{res.label}</span>
-                  <span className="text-[10px] font-mono opacity-75 shrink-0">{res.sub}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
     </header>
   );
 };

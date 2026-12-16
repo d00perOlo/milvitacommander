@@ -39,152 +39,159 @@ body {
   font-feature-settings: "tnum" 1;
 }
 
+::selection {
+  background-color: #84CC16;
+  color: #172604;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
 /* Windows 95 x Modern AI Operations Surface System */
-.win95-window {
-  background-color: var(--bg-window);
-  border-top: 2px solid #FFFFFF;
-  border-left: 2px solid #FFFFFF;
-  border-right: 2px solid #5A5A5A;
-  border-bottom: 2px solid #5A5A5A;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
-  border-radius: 3px;
-}
+@layer components {
+  .win95-window {
+    background-color: var(--bg-window);
+    border-top: 1px solid #FFFFFF;
+    border-left: 1px solid #FFFFFF;
+    border-right: 1px solid #686868;
+    border-bottom: 1px solid #686868;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.09);
+    border-radius: 3px;
+  }
 
-.win95-raised {
-  background-color: var(--bg-window);
-  border-top: 1px solid #FFFFFF;
-  border-left: 1px solid #FFFFFF;
-  border-right: 1px solid #808080;
-  border-bottom: 1px solid #808080;
-  border-radius: 2px;
-}
+  .win95-raised {
+    background-color: var(--bg-window);
+    border-top: 1px solid #FFFFFF;
+    border-left: 1px solid #FFFFFF;
+    border-right: 1px solid #808080;
+    border-bottom: 1px solid #808080;
+    border-radius: 2px;
+  }
 
-.win95-sunken {
-  background-color: var(--bg-panel);
-  border-top: 1px solid #7A7A7A;
-  border-left: 1px solid #7A7A7A;
-  border-right: 1px solid #FFFFFF;
-  border-bottom: 1px solid #FFFFFF;
-  box-shadow: inset 1px 1px 0 #C8C8C8;
-  border-radius: 2px;
-}
+  .win95-sunken {
+    background-color: var(--bg-panel);
+    border-top: 1px solid #828282;
+    border-left: 1px solid #828282;
+    border-right: 1px solid #FFFFFF;
+    border-bottom: 1px solid #FFFFFF;
+    box-shadow: inset 1px 1px 0 #D8D8D8;
+    border-radius: 2px;
+  }
 
-.win95-titlebar {
-  background: linear-gradient(90deg, var(--titlebar-start) 0%, var(--titlebar-end) 100%);
-  color: #FFFFFF;
-  user-select: none;
-}
+  .win95-titlebar {
+    background: linear-gradient(90deg, var(--titlebar-start) 0%, var(--titlebar-end) 100%);
+    color: #FFFFFF;
+    user-select: none;
+  }
 
-.win95-titlebar-muted {
-  background: linear-gradient(90deg, #525B66 0%, #737E8C 100%);
-  color: #FFFFFF;
-  user-select: none;
-}
+  .win95-titlebar-muted {
+    background: linear-gradient(90deg, #525B66 0%, #737E8C 100%);
+    color: #FFFFFF;
+    user-select: none;
+  }
 
-.win95-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  background-color: #E4E4E4;
-  color: #202020;
-  border-top: 1.5px solid #FFFFFF;
-  border-left: 1.5px solid #FFFFFF;
-  border-right: 1.5px solid #555555;
-  border-bottom: 1.5px solid #555555;
-  border-radius: 2px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 120ms ease, transform 80ms ease;
-}
+  .win95-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    background-color: #E6E6E6;
+    color: #202020;
+    border-top: 1px solid #FFFFFF;
+    border-left: 1px solid #FFFFFF;
+    border-right: 1px solid #606060;
+    border-bottom: 1px solid #606060;
+    border-radius: 2px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 120ms ease, transform 80ms ease;
+  }
 
-.win95-btn:hover:not(:disabled) {
-  background-color: #EFEFEF;
-}
+  .win95-btn:hover:not(:disabled) {
+    background-color: #F2F2F2;
+  }
 
-.win95-btn:active:not(:disabled) {
-  border-top: 1.5px solid #555555;
-  border-left: 1.5px solid #555555;
-  border-right: 1.5px solid #FFFFFF;
-  border-bottom: 1.5px solid #FFFFFF;
-  transform: translate(0.5px, 0.5px);
-}
+  .win95-btn:active:not(:disabled) {
+    border-top: 1px solid #606060;
+    border-left: 1px solid #606060;
+    border-right: 1px solid #FFFFFF;
+    border-bottom: 1px solid #FFFFFF;
+    transform: translate(0.5px, 0.5px);
+  }
 
-.win95-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
+  .win95-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
 
-.win95-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  background-color: #1B365D;
-  color: #FFFFFF;
-  border-top: 1.5px solid #4A74B0;
-  border-left: 1.5px solid #4A74B0;
-  border-right: 1.5px solid #0C1B33;
-  border-bottom: 1.5px solid #0C1B33;
-  border-radius: 2px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 120ms ease, transform 80ms ease;
-}
+  .win95-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    background-color: #1B365D;
+    color: #FFFFFF;
+    border-top: 1px solid #4A74B0;
+    border-left: 1px solid #4A74B0;
+    border-right: 1px solid #0C1B33;
+    border-bottom: 1px solid #0C1B33;
+    border-radius: 2px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 120ms ease, transform 80ms ease;
+  }
 
-.win95-btn-primary:hover:not(:disabled) {
-  background-color: #25487A;
-}
+  .win95-btn-primary:hover:not(:disabled) {
+    background-color: #25487A;
+  }
 
-.win95-btn-primary:active:not(:disabled) {
-  border-top: 1.5px solid #0C1B33;
-  border-left: 1.5px solid #0C1B33;
-  border-right: 1.5px solid #4A74B0;
-  border-bottom: 1.5px solid #4A74B0;
-  transform: translate(0.5px, 0.5px);
-}
+  .win95-btn-primary:active:not(:disabled) {
+    border-top: 1px solid #0C1B33;
+    border-left: 1px solid #0C1B33;
+    border-right: 1px solid #4A74B0;
+    border-bottom: 1px solid #4A74B0;
+    transform: translate(0.5px, 0.5px);
+  }
 
-.win95-btn-primary:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
+  .win95-btn-primary:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
 
-.win95-btn-lime {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  background-color: #84CC16;
-  color: #172604;
-  border-top: 1.5px solid #BEF264;
-  border-left: 1.5px solid #BEF264;
-  border-right: 1.5px solid #3F6212;
-  border-bottom: 1.5px solid #3F6212;
-  border-radius: 2px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background-color 120ms ease, transform 80ms ease;
-}
+  .win95-btn-lime {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    background-color: #84CC16;
+    color: #172604;
+    border-top: 1px solid #BEF264;
+    border-left: 1px solid #BEF264;
+    border-right: 1px solid #3F6212;
+    border-bottom: 1px solid #3F6212;
+    border-radius: 2px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 120ms ease, transform 80ms ease;
+  }
 
-.win95-btn-lime:hover:not(:disabled) {
-  background-color: #93D827;
-}
+  .win95-btn-lime:hover:not(:disabled) {
+    background-color: #93D827;
+  }
 
-.win95-btn-lime:active:not(:disabled) {
-  border-top: 1.5px solid #3F6212;
-  border-left: 1.5px solid #3F6212;
-  border-right: 1.5px solid #BEF264;
-  border-bottom: 1.5px solid #BEF264;
-  transform: translate(0.5px, 0.5px);
-}
+  .win95-btn-lime:active:not(:disabled) {
+    border-top: 1px solid #3F6212;
+    border-left: 1px solid #3F6212;
+    border-right: 1px solid #BEF264;
+    border-bottom: 1px solid #BEF264;
+    transform: translate(0.5px, 0.5px);
+  }
 
-.win95-btn-lime:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+  .win95-btn-lime:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
 }
 
 .win95-btn:focus-visible,
@@ -201,11 +208,11 @@ select:focus-visible {
 /* Segmented progress bar */
 .win95-progress-track {
   background-color: #DCDCDC;
-  border-top: 1px solid #7A7A7A;
-  border-left: 1px solid #7A7A7A;
+  border-top: 1px solid #828282;
+  border-left: 1px solid #828282;
   border-right: 1px solid #FFFFFF;
   border-bottom: 1px solid #FFFFFF;
-  height: 16px;
+  height: 15px;
   padding: 2px;
 }
 
@@ -231,39 +238,111 @@ select:focus-visible {
   }
 }
 
+@keyframes flowDashReverse {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 24;
+  }
+}
+
+@keyframes ledPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.84);
+  }
+}
+
+@keyframes entryHighlight {
+  0% {
+    background-color: rgba(132, 204, 22, 0.24);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes entryHighlightDark {
+  0% {
+    background-color: rgba(132, 204, 22, 0.16);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
 .animate-flow-dash {
   stroke-dasharray: 6 6;
-  animation: flowDash 0.9s linear infinite;
+  animation: flowDash 0.85s linear infinite;
+}
+
+.animate-flow-dash-reverse {
+  stroke-dasharray: 6 6;
+  animation: flowDashReverse 0.85s linear infinite;
+}
+
+.win95-led-pulse {
+  animation: ledPulse 1.5s ease-in-out infinite;
+}
+
+.animate-entry-highlight {
+  animation: entryHighlight 1.15s ease-out 1;
+}
+
+.animate-entry-highlight-dark {
+  animation: entryHighlightDark 1.15s ease-out 1;
+}
+
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-flow-dash {
-    animation: none;
+  .animate-flow-dash,
+  .animate-flow-dash-reverse,
+  .win95-led-pulse,
+  .animate-entry-highlight,
+  .animate-entry-highlight-dark,
+  .animate-spin {
+    animation: none !important;
   }
   * {
     transition-duration: 0.01ms !important;
   }
 }
 
-/* Scrollbar Windows 95 inspired crisp chrome */
+/* Thin Windows 95 inspired crisp scrollbars across all modules */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #B4B4B4 #E2E2E2;
+}
+
 ::-webkit-scrollbar {
-  width: 12px;
-  height: 12px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #DCDCDC;
-  border-left: 1px solid #B0B0B0;
+  background: #E2E2E2;
+  border-left: 1px solid #C6C6C6;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #C8C8C8;
+  background: #BEBEBE;
   border-top: 1px solid #FFFFFF;
   border-left: 1px solid #FFFFFF;
-  border-right: 1px solid #606060;
-  border-bottom: 1px solid #606060;
+  border-right: 1px solid #757575;
+  border-bottom: 1px solid #757575;
+  border-radius: 1px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #B8B8B8;
+  background: #A8A8A8;
 }

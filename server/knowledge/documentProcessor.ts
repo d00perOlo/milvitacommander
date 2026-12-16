@@ -8,6 +8,9 @@ import type {
 } from './types.ts';
 
 export const MAX_KNOWLEDGE_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB
+export const MIN_MEANINGFUL_PDF_CHARS = 25;
+export const MIN_MEANINGFUL_TEXT_CHARS = 10;
+export const MAX_PDF_PAGES = 250;
 
 const ALLOWED_EXTENSIONS: Record<string, KnowledgeFileType> = {
   '.pdf': 'PDF',
@@ -37,6 +40,10 @@ export class DocumentValidationError extends Error {
     this.name = 'DocumentValidationError';
     this.statusCode = statusCode;
   }
+}
+
+export function countMeaningfulChars(text: string): number {
+  return text.replace(/[\s\p{P}\p{S}]/gu, '').length;
 }
 
 export function sanitizeDisplayFileName(rawName: string): string {
@@ -95,7 +102,6 @@ export function detectAndValidateFileType(
       );
     }
   } else if (fileType === 'TXT') {
-    // Reject binary files disguised as .txt
     const sample = buffer.subarray(0, Math.min(buffer.length, 8192));
     if (sample.includes(0x00)) {
       throw new DocumentValidationError(
@@ -116,7 +122,7 @@ function normalizeWhitespace(input: string): string {
     .trim();
 }
 
-function detectSectionTitle(text: string, fallbackPage: number): string {
+export function detectSectionTitle(text: string, fallbackPage: number): string {
   const lines = text
     .split('\n')
     .map((line) => line.trim())
@@ -145,7 +151,6 @@ function splitTextIntoVirtualPages(rawText: string): ParsedDocumentPage[] {
     return [];
   }
 
-  // Respect explicit form-feed breaks if present
   if (normalized.includes('\f')) {
     const rawPages = normalized
       .split('\f')
@@ -155,6 +160,7 @@ function splitTextIntoVirtualPages(rawText: string): ParsedDocumentPage[] {
       pageNumber: idx + 1,
       sectionTitle: detectSectionTitle(text, idx + 1),
       text,
+      meaningfulChars: countMeaningfulChars(text),
     }));
   }
 
@@ -170,6 +176,7 @@ function splitTextIntoVirtualPages(rawText: string): ParsedDocumentPage[] {
       pageNumber,
       sectionTitle: detectSectionTitle(clean, pageNumber),
       text: clean,
+      meaningfulChars: countMeaningfulChars(clean),
     });
     buffer = '';
   };
@@ -189,6 +196,7 @@ function splitTextIntoVirtualPages(rawText: string): ParsedDocumentPage[] {
             pageNumber,
             sectionTitle: detectSectionTitle(slice, pageNumber),
             text: slice,
+            meaningfulChars: countMeaningfulChars(slice),
           });
         }
         offset += VIRTUAL_PAGE_CHAR_LIMIT;
@@ -211,10 +219,31 @@ async function extractPdfPages(buffer: Buffer): Promise<ParsedDocumentPage[]> {
     verbosity: 0,
   });
 
-  const pdfDoc = await loadingTask.promise;
+  let pdfDoc: Awaited<typeof loadingTask.promise>;
+  try {
+    pdfDoc = await loadingTask.promise;
+  } catch (err) {
+    try {
+      await loadingTask.destroy();
+    } catch {
+      // ignore cleanup failure
+    }
+    if (err instanceof DocumentValidationError) throw err;
+    throw new DocumentValidationError(
+      'Nie udało się odczytać struktury pliku PDF — dokument jest uszkodzony lub zaszyfrowany.',
+      400
+    );
+  }
+
   const pages: ParsedDocumentPage[] = [];
 
   try {
+    if (pdfDoc.numPages > MAX_PDF_PAGES) {
+      throw new DocumentValidationError(
+        `Dokument PDF przekracza maksymalny limit ${MAX_PDF_PAGES} stron (wykryto ${pdfDoc.numPages}).`,
+        413
+      );
+    }
     for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
       const page = await pdfDoc.getPage(pageNum);
       const textContent = await page.getTextContent();
@@ -247,14 +276,23 @@ async function extractPdfPages(buffer: Buffer): Promise<ParsedDocumentPage[]> {
       }
 
       const text = normalizeWhitespace(lines.join('\n'));
+      const meaningfulChars = countMeaningfulChars(text);
       pages.push({
         pageNumber: pageNum,
-        sectionTitle: text
-          ? detectSectionTitle(text, pageNum)
-          : `Strona ${pageNum} (brak warstwy tekstowej)`,
-        text: text || `[Strona ${pageNum} nie zawiera wyodrębnionego tekstu maszynowego]`,
+        sectionTitle:
+          meaningfulChars > 0
+            ? detectSectionTitle(text, pageNum)
+            : `Strona ${pageNum} (brak warstwy tekstowej — wymagany OCR)`,
+        text,
+        meaningfulChars,
       });
     }
+  } catch (err) {
+    if (err instanceof DocumentValidationError) throw err;
+    throw new DocumentValidationError(
+      'Błąd podczas odczytu stron dokumentu PDF.',
+      400
+    );
   } finally {
     await loadingTask.destroy();
   }
@@ -263,11 +301,20 @@ async function extractPdfPages(buffer: Buffer): Promise<ParsedDocumentPage[]> {
 }
 
 async function extractDocxPages(buffer: Buffer): Promise<ParsedDocumentPage[]> {
-  const result = await mammoth.extractRawText({ buffer });
-  const pages = splitTextIntoVirtualPages(result.value || '');
-  if (pages.length === 0) {
+  let result: { value: string };
+  try {
+    result = await mammoth.extractRawText({ buffer });
+  } catch {
     throw new DocumentValidationError(
-      'Dokument DOCX nie zawiera żadnego tekstu możliwego do zindeksowania.'
+      'Nie udało się odczytać archiwum DOCX — plik jest uszkodzony lub niepoprawny.',
+      400
+    );
+  }
+  const pages = splitTextIntoVirtualPages(result.value || '');
+  const totalMeaningful = pages.reduce((sum, p) => sum + p.meaningfulChars, 0);
+  if (pages.length === 0 || totalMeaningful < MIN_MEANINGFUL_TEXT_CHARS) {
+    throw new DocumentValidationError(
+      'Dokument DOCX nie zawiera wystarczającej treści tekstowej do zindeksowania.'
     );
   }
   return pages;
@@ -276,13 +323,16 @@ async function extractDocxPages(buffer: Buffer): Promise<ParsedDocumentPage[]> {
 function extractTxtPages(buffer: Buffer): ParsedDocumentPage[] {
   const decoded = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
   const pages = splitTextIntoVirtualPages(decoded);
-  if (pages.length === 0) {
-    throw new DocumentValidationError('Dokument TXT nie zawiera treści tekstowej.');
+  const totalMeaningful = pages.reduce((sum, p) => sum + p.meaningfulChars, 0);
+  if (pages.length === 0 || totalMeaningful < MIN_MEANINGFUL_TEXT_CHARS) {
+    throw new DocumentValidationError(
+      'Dokument TXT nie zawiera wystarczającej treści tekstowej do zindeksowania.'
+    );
   }
   return pages;
 }
 
-function buildChunksFromPages(
+export function buildChunksFromPages(
   documentId: string,
   pages: ParsedDocumentPage[]
 ): KnowledgeChunkRecord[] {
@@ -291,7 +341,7 @@ function buildChunksFromPages(
 
   for (const page of pages) {
     const cleanText = page.text.trim();
-    if (!cleanText) continue;
+    if (!cleanText || countMeaningfulChars(cleanText) === 0) continue;
 
     if (cleanText.length <= CHUNK_CHAR_LIMIT) {
       chunks.push({
@@ -360,6 +410,7 @@ export function buildGeminiAnnotatedDocumentText(
   ].join('\n');
 
   const body = pages
+    .filter((page) => page.meaningfulChars > 0)
     .map(
       (page) =>
         `\n[STRONA ${page.pageNumber} | SEKCJA: ${page.sectionTitle}]\n${page.text}\n`
@@ -388,22 +439,32 @@ export async function processKnowledgeDocument(params: {
   }
 
   if (pages.length === 0) {
-    throw new DocumentValidationError('Nie udało się wyodrębnić treści z dokumentu.');
+    throw new DocumentValidationError('Nie udało się odczytać stron dokumentu.');
   }
 
-  const chunks = buildChunksFromPages(params.documentId, pages);
-  const geminiPayloadText = buildGeminiAnnotatedDocumentText(
-    params.title,
-    params.originalFileName,
-    params.category,
-    pages
-  );
+  const extractedCharsCount = pages.reduce((sum, p) => sum + p.meaningfulChars, 0);
+
+  // Etap 4: Scanned PDF detection — never mark scanned/empty PDF as fully indexed
+  const ocrRequired =
+    params.fileType === 'PDF' && extractedCharsCount < MIN_MEANINGFUL_PDF_CHARS;
+
+  const chunks = ocrRequired ? [] : buildChunksFromPages(params.documentId, pages);
+  const geminiPayloadText = ocrRequired
+    ? ''
+    : buildGeminiAnnotatedDocumentText(
+        params.title,
+        params.originalFileName,
+        params.category,
+        pages
+      );
 
   return {
     fileType: params.fileType,
     pageCount: pages.length,
     pages,
     chunks,
+    extractedCharsCount,
+    ocrRequired,
     geminiPayloadText,
   };
 }

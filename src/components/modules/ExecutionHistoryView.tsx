@@ -2,8 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { FileText, History, X } from 'lucide-react';
 import { useCommander } from '../../context/CommanderContext';
 import { AgentId, ExecutionRecord, ExecutionStatus } from '../../types/milvita';
-import { DemoModeNotice } from '../common/StatusBadges';
+import { DemoModeNotice, ExecutionStatusBadge } from '../common/StatusBadges';
 import { Win95Window } from '../common/Win95Window';
+import {
+  PL_AGENT_NAMES,
+  PL_EVENT_TYPE_LABELS,
+  PL_EXECUTION_STATUS_LABELS,
+  PL_TASK_TYPE_LABELS,
+  translateSourceLabelPl,
+} from '../../utils/labelsPl';
 
 export const ExecutionHistoryView: React.FC = () => {
   const {
@@ -45,10 +52,10 @@ export const ExecutionHistoryView: React.FC = () => {
 
   return (
     <div className="space-y-3">
-      <DemoModeNotice contextLabel="EXECUTION HISTORY — DZIENNIK WYKONAŃ ZAPISYWANY W LOCALSTORAGE" />
+      <DemoModeNotice contextLabel="HISTORIA WYKONAŃ — DZIENNIK POLECEŃ ZAPISYWANY LOKALNIE" />
 
       <Win95Window
-        title="EXECUTION HISTORY — HISTORIA POLECEŃ ORCHESTRATORA"
+        title="HISTORIA WYKONAŃ — REJESTR POLECEŃ ORKIESTRATORA"
         subtitle={`${filtered.length} z ${executionHistory.length} rekordów`}
         icon={<History className="w-4 h-4" />}
       >
@@ -88,12 +95,12 @@ export const ExecutionHistoryView: React.FC = () => {
               className="win95-sunken w-full px-2 py-1 text-xs"
             >
               <option value="ALL">Wszystkie typy</option>
-              <option value="FINANCIAL">FINANCIAL</option>
-              <option value="SUPPLIER">SUPPLIER</option>
-              <option value="COMPLIANCE_MON">COMPLIANCE_MON</option>
-              <option value="PRODUCT">PRODUCT</option>
-              <option value="SALES">SALES</option>
-              <option value="GENERAL">GENERAL</option>
+              <option value="FINANCIAL">{PL_TASK_TYPE_LABELS.FINANCIAL}</option>
+              <option value="SUPPLIER">{PL_TASK_TYPE_LABELS.SUPPLIER}</option>
+              <option value="COMPLIANCE_MON">{PL_TASK_TYPE_LABELS.COMPLIANCE_MON}</option>
+              <option value="PRODUCT">{PL_TASK_TYPE_LABELS.PRODUCT}</option>
+              <option value="SALES">{PL_TASK_TYPE_LABELS.SALES}</option>
+              <option value="GENERAL">{PL_TASK_TYPE_LABELS.GENERAL}</option>
             </select>
           </div>
           <div>
@@ -104,9 +111,9 @@ export const ExecutionHistoryView: React.FC = () => {
               className="win95-sunken w-full px-2 py-1 text-xs"
             >
               <option value="ALL">Wszystkie statusy</option>
-              <option value="COMPLETED">COMPLETED</option>
-              <option value="AWAITING_APPROVAL">AWAITING_APPROVAL</option>
-              <option value="FAILED">FAILED</option>
+              <option value="COMPLETED">{PL_EXECUTION_STATUS_LABELS.COMPLETED}</option>
+              <option value="AWAITING_APPROVAL">{PL_EXECUTION_STATUS_LABELS.AWAITING_APPROVAL}</option>
+              <option value="FAILED">{PL_EXECUTION_STATUS_LABELS.FAILED}</option>
             </select>
           </div>
           <div className="flex items-end">
@@ -129,14 +136,14 @@ export const ExecutionHistoryView: React.FC = () => {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
-                <th className="py-2 px-2.5">Execution ID</th>
-                <th className="py-2 px-2.5">Command</th>
-                <th className="py-2 px-2.5">Assigned Agents</th>
-                <th className="py-2 px-2.5">Started At</th>
-                <th className="py-2 px-2.5">Completed At</th>
-                <th className="py-2 px-2.5 text-right">Duration</th>
+                <th className="py-2 px-2.5">ID wykonania</th>
+                <th className="py-2 px-2.5">Polecenie</th>
+                <th className="py-2 px-2.5">Przypisani agenci</th>
+                <th className="py-2 px-2.5">Rozpoczęto</th>
+                <th className="py-2 px-2.5">Zakończono</th>
+                <th className="py-2 px-2.5 text-right">Czas</th>
                 <th className="py-2 px-2.5">Status</th>
-                <th className="py-2 px-2.5">Result</th>
+                <th className="py-2 px-2.5">Wynik</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E4E4E4]">
@@ -160,7 +167,7 @@ export const ExecutionHistoryView: React.FC = () => {
                       {rec.command}
                     </td>
                     <td className="py-2 px-2.5 font-mono text-[10px] text-[#404040]">
-                      {rec.assignedAgents.map((id) => id.replace('_AGENT', '')).join(', ')}
+                      {rec.assignedAgents.map((id) => PL_AGENT_NAMES[id]).join(', ')}
                     </td>
                     <td className="py-2 px-2.5 font-mono tabular-nums whitespace-nowrap">
                       {rec.startedAt}
@@ -172,17 +179,7 @@ export const ExecutionHistoryView: React.FC = () => {
                       {rec.durationSec !== null ? `${rec.durationSec}s` : '—'}
                     </td>
                     <td className="py-2 px-2.5 whitespace-nowrap">
-                      <span
-                        className={`px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-[2px] ${
-                          rec.status === 'COMPLETED'
-                            ? 'bg-[#E6F4EA] text-[#16803C] border-[#16803C]'
-                            : rec.status === 'AWAITING_APPROVAL'
-                            ? 'bg-[#FDF5E6] text-[#946300] border-[#D99B20]'
-                            : 'bg-[#FBEAEA] text-[#C83B35] border-[#C83B35]'
-                        }`}
-                      >
-                        {rec.status}
-                      </span>
+                      <ExecutionStatusBadge status={rec.status} />
                     </td>
                     <td className="py-2 px-2.5 text-[#404040] max-w-xs truncate">
                       {rec.summaryResult}
@@ -222,7 +219,7 @@ export const ExecutionHistoryView: React.FC = () => {
               <div className="win95-sunken p-3 bg-white text-xs space-y-1.5">
                 <div className="font-bold text-sm text-[#202020]">{inspected.command}</div>
                 <div className="font-mono text-[11px] text-[#525252]">
-                  Intent: {inspected.intent} · Czas: {inspected.startedAt} → {inspected.completedAt} ({inspected.durationSec}s)
+                  Intencja: {inspected.intent} · Czas: {inspected.startedAt} → {inspected.completedAt || '—'} ({inspected.durationSec !== null ? `${inspected.durationSec}s` : '—'})
                 </div>
                 <p className="text-[#202020] pt-1">{inspected.summaryResult}</p>
                 {inspected.reportId && (
@@ -244,7 +241,7 @@ export const ExecutionHistoryView: React.FC = () => {
 
               <div className="win95-raised p-2.5 bg-[#F4F4F4] space-y-1.5">
                 <div className="text-[11px] font-mono font-bold text-[#202020]">
-                  ORCHESTRATOR LOG
+                  DZIENNIK ORKIESTRATORA
                 </div>
                 <div className="win95-sunken p-2 bg-[#141920] text-[#E6EDF3] font-mono text-[11px] space-y-1 max-h-44 overflow-y-auto">
                   {inspected.orchestratorLogs.map((l, idx) => (
@@ -257,14 +254,14 @@ export const ExecutionHistoryView: React.FC = () => {
 
               <div className="win95-raised p-2.5 bg-[#F4F4F4] space-y-1.5">
                 <div className="text-[11px] font-mono font-bold text-[#202020]">
-                  EXECUTION TIMELINE ({inspected.timeline.length})
+                  OŚ CZASU WYKONANIA ({inspected.timeline.length})
                 </div>
                 <div className="win95-sunken p-2 bg-white divide-y divide-[#EAEAEA] max-h-48 overflow-y-auto">
                   {inspected.timeline.map((ev) => (
                     <div key={ev.id} className="py-1.5 text-xs">
                       <span className="font-mono text-[10px] text-[#525252]">
-                        [{ev.timestamp}] {ev.type} ({ev.source}
-                        {ev.target ? ` → ${ev.target}` : ''}):{' '}
+                        [{ev.timestamp}] {PL_EVENT_TYPE_LABELS[ev.type]} ({translateSourceLabelPl(ev.source)}
+                        {ev.target ? ` → ${translateSourceLabelPl(ev.target)}` : ''}):{' '}
                       </span>
                       <span className="text-[#202020]">{ev.message}</span>
                     </div>

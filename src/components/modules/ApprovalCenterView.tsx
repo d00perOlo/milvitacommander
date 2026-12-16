@@ -4,6 +4,7 @@ import { useCommander } from '../../context/CommanderContext';
 import { ApprovalRequest } from '../../types/milvita';
 import { DemoModeNotice } from '../common/StatusBadges';
 import { Win95Window } from '../common/Win95Window';
+import { PL_APPROVAL_STATUS_LABELS } from '../../utils/labelsPl';
 
 const CATEGORY_LABELS: Record<ApprovalRequest['category'], string> = {
   MASTER_SKU_CHANGE: 'Zmiana MASTER SKU',
@@ -30,12 +31,19 @@ export const ApprovalCenterView: React.FC = () => {
   };
   const pendingCount = counts.PENDING;
 
+  const TAB_LABELS: Record<'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL', string> = {
+    PENDING: PL_APPROVAL_STATUS_LABELS.PENDING,
+    APPROVED: PL_APPROVAL_STATUS_LABELS.APPROVED,
+    REJECTED: PL_APPROVAL_STATUS_LABELS.REJECTED,
+    ALL: 'WSZYSTKIE',
+  };
+
   return (
     <div className="space-y-3">
-      <DemoModeNotice contextLabel="APPROVAL CENTER — KRYTYCZNE OPERACJE WYMAGAJĄCE RĘCZNEJ AKCEPTACJI" />
+      <DemoModeNotice contextLabel="CENTRUM AKCEPTACJI — KRYTYCZNE OPERACJE WYMAGAJĄCE RĘCZNEJ AKCEPTACJI" />
 
       <Win95Window
-        title="APPROVAL CENTER — KOLEJKA ZATWIERDZANIA OPERACJI"
+        title="CENTRUM AKCEPTACJI — KOLEJKA ZATWIERDZANIA OPERACJI"
         subtitle={`Oczekujące decyzje: ${pendingCount}`}
         icon={<CheckSquare className="w-4 h-4" />}
         headerRight={
@@ -50,7 +58,7 @@ export const ApprovalCenterView: React.FC = () => {
                     : 'bg-[#E4E4E4] text-[#202020] border-[#808080]'
                 }`}
               >
-                {tab} ({counts[tab]})
+                {TAB_LABELS[tab]} ({counts[tab]})
               </button>
             ))}
           </div>
@@ -65,7 +73,7 @@ export const ApprovalCenterView: React.FC = () => {
 
         {filtered.length === 0 ? (
           <div className="win95-sunken p-8 bg-white text-center text-xs text-[#525252]">
-            Brak wniosków w wybranej kategorii ({filter}).
+            Brak wniosków w wybranej kategorii ({TAB_LABELS[filter]}).
           </div>
         ) : (
           <div className="space-y-3">
@@ -96,7 +104,7 @@ export const ApprovalCenterView: React.FC = () => {
                           : 'bg-[#FBEAEA] text-[#C83B35] border-[#C83B35]'
                       }`}
                     >
-                      {item.status}
+                      {PL_APPROVAL_STATUS_LABELS[item.status]}
                     </span>
                   </div>
 
@@ -168,7 +176,7 @@ export const ApprovalCenterView: React.FC = () => {
                           className="win95-btn px-3.5 py-1.5 text-xs text-[#C83B35]"
                         >
                           <X className="w-3.5 h-3.5" />
-                          <span>REJECT</span>
+                          <span>ODRZUĆ</span>
                         </button>
                         <button
                           onClick={() => {
@@ -178,7 +186,7 @@ export const ApprovalCenterView: React.FC = () => {
                           className="win95-btn-lime px-4 py-1.5 text-xs"
                         >
                           <Check className="w-3.5 h-3.5" />
-                          <span>APPROVE</span>
+                          <span>ZATWIERDŹ</span>
                         </button>
                       </div>
                     </div>

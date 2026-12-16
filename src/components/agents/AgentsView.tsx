@@ -21,10 +21,10 @@ export const AgentsView: React.FC = () => {
 
   return (
     <div className="space-y-3">
-      <DemoModeNotice contextLabel="AI AGENTS — ZESPÓŁ 8 WYSPECJALIZOWANYCH AGENTÓW" />
+      <DemoModeNotice contextLabel="AGENCI AI — ZESPÓŁ 8 WYSPECJALIZOWANYCH AGENTÓW" />
 
       <Win95Window
-        title="AI AGENTS — ZESPÓŁ OPERACYJNY MILVITA"
+        title="AGENCI AI — ZESPÓŁ OPERACYJNY MILVITA"
         subtitle={`${agents.length} agentów · kliknij kartę, aby otworzyć panel szczegółowy`}
         icon={<Bot className="w-4 h-4" />}
       >

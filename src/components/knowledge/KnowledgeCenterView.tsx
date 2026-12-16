@@ -10,37 +10,67 @@ import {
   FileSearch,
   FileText,
   FolderOpen,
+  History,
+  KeyRound,
   Loader2,
+  LogOut,
   RefreshCw,
+  ScanText,
   Search,
+  Shield,
+  ShieldAlert,
   Sparkles,
   Tag,
   Trash2,
   Upload,
+  UserPlus,
 } from 'lucide-react';
 import { useCommander } from '../../context/CommanderContext';
 import {
+  createKnowledgeUser,
   deleteKnowledgeDocument,
+  getKnowledgeAuditLog,
+  getKnowledgeAuthStatus,
   getKnowledgeDocumentDetail,
   getKnowledgeStatus,
   listKnowledgeDocuments,
+  listKnowledgeUsers,
+  loginKnowledgeUser,
+  logoutKnowledgeUser,
   reindexKnowledgeDocument,
+  runKnowledgeDocumentOcr,
   searchKnowledgeChunks,
+  setupKnowledgeAdmin,
+  subscribeKnowledgeSession,
   testAgentKnowledge,
   updateKnowledgeDocument,
   uploadKnowledgeDocument,
 } from '../../services/knowledgeApi';
 import type {
   AgentId,
+  CitationVerificationStatus,
   KnowledgeAgentTestResult,
+  KnowledgeAuditLogEntry,
+  KnowledgeAuthStatus,
   KnowledgeChunk,
   KnowledgeDocument,
   KnowledgeFileType,
   KnowledgeIndexStatus,
+  KnowledgeRole,
   KnowledgeSearchHit,
   KnowledgeSystemStatus,
+  KnowledgeUserPublic,
 } from '../../types/milvita';
 import { Win95Window } from '../common/Win95Window';
+import {
+  PL_AGENT_NAMES,
+  PL_AUDIT_ACTION_LABELS,
+  PL_AUDIT_OUTCOME_LABELS,
+  PL_CITATION_STATUS_LABELS,
+  PL_KNOWLEDGE_INDEX_LABELS,
+  PL_OCR_STATUS_LABELS,
+  PL_ROLE_LABELS,
+} from '../../utils/labelsPl';
 
 const DEFAULT_CATEGORIES = [
   'Normy MON / PZP',
@@ -52,6 +82,8 @@ const DEFAULT_CATEGORIES = [
   'Procedury Operacyjne',
   'Ogólne',
 ];
+
+const ALL_ROLES: KnowledgeRole[] = ['ADMIN', 'OPERATOR', 'AUDITOR', 'VIEWER'];
 
 const QUICK_TEST_QUESTIONS: Record<string, string[]> = {
   'Normy MON / PZP': [
@@ -88,34 +120,40 @@ function formatDateTime(iso: string | null | undefined): string {
 }
 
 const IndexStatusBadge: React.FC<{ status: KnowledgeIndexStatus }> = ({ status }) => {
-  const styles: Record<KnowledgeIndexStatus, { cls: string; label: string }> = {
-    GEMINI_SYNCED: {
-      cls: 'bg-[#E6F4EA] text-[#16803C] border-[#16803C]',
-      label: 'GEMINI SYNCED',
-    },
-    INDEXED: {
-      cls: 'bg-[#EBF3FA] text-[#235789] border-[#3478B8]',
-      label: 'INDEKS LOKALNY',
-    },
-    PROCESSING: {
-      cls: 'bg-[#FDF5E6] text-[#9A6700] border-[#D99B20]',
-      label: 'PRZETWARZANIE',
-    },
-    PENDING: {
-      cls: 'bg-[#EFEFEF] text-[#525252] border-[#808080]',
-      label: 'OCZEKUJE',
-    },
-    ERROR: {
-      cls: 'bg-[#FBEAEA] text-[#C83B35] border-[#C83B35]',
-      label: 'BŁĄD INDEKSU',
-    },
+  const styles: Record<KnowledgeIndexStatus, string> = {
+    GEMINI_SYNCED: 'bg-[#E6F4EA] text-[#16803C] border-[#16803C]',
+    INDEXED: 'bg-[#EBF3FA] text-[#235789] border-[#3478B8]',
+    OCR_REQUIRED: 'bg-[#FDF5E6] text-[#9A6700] border-[#D99B20]',
+    OCR_PROCESSING: 'bg-[#EBF3FA] text-[#1B365D] border-[#3478B8]',
+    OCR_COMPLETED: 'bg-[#E6F4EA] text-[#16803C] border-[#16803C]',
+    PROCESSING: 'bg-[#FDF5E6] text-[#9A6700] border-[#D99B20]',
+    PENDING: 'bg-[#EFEFEF] text-[#525252] border-[#808080]',
+    ERROR: 'bg-[#FBEAEA] text-[#C83B35] border-[#C83B35]',
   };
-  const cfg = styles[status];
+  const cls = styles[status] || styles.PENDING;
+  const label = PL_KNOWLEDGE_INDEX_LABELS[status] || status;
   return (
     <span
-      className={`px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-[2px] whitespace-nowrap shrink-0 ${cfg.cls}`}
+      className={`px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-[2px] whitespace-nowrap shrink-0 ${cls}`}
     >
-      {cfg.label}
+      {label}
+    </span>
+  );
+};
+
+const CitationStatusBadge: React.FC<{ status: CitationVerificationStatus }> = ({ status }) => {
+  const cls =
+    status === 'CITATION_VERIFIED'
+      ? 'bg-[#E6F4EA] text-[#16803C] border-[#16803C]'
+      : status === 'CITATION_UNVERIFIED'
+      ? 'bg-[#FDF5E6] text-[#9A6700] border-[#D99B20]'
+      : 'bg-[#FBEAEA] text-[#C83B35] border-[#C83B35]';
+  const label = PL_CITATION_STATUS_LABELS[status] || status;
+  return (
+    <span
+      className={`px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-[2px] whitespace-nowrap ${cls}`}
+    >
+      {label}
     </span>
   );
 };
@@ -160,9 +198,29 @@ function highlightMatch(text: string, query: string): React.ReactNode {
 export const KnowledgeCenterView: React.FC = () => {
   const { agents } = useCommander();
 
+  // Auth & RBAC state
+  const [authStatus, setAuthStatus] = useState<KnowledgeAuthStatus | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authUsername, setAuthUsername] = useState('admin');
+  const [authDisplayName, setAuthDisplayName] = useState('Administrator MILVITA');
+  const [authPasscode, setAuthPasscode] = useState('');
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+
+  // Admin security & audit panel state
+  const [securityPanelOpen, setSecurityPanelOpen] = useState(false);
+  const [auditEntries, setAuditEntries] = useState<KnowledgeAuditLogEntry[]>([]);
+  const [usersList, setUsersList] = useState<KnowledgeUserPublic[]>([]);
+  const [loadingSecurityData, setLoadingSecurityData] = useState(false);
+  const [newUserUsername, setNewUserUsername] = useState('');
+  const [newUserDisplayName, setNewUserDisplayName] = useState('');
+  const [newUserRole, setNewUserRole] = useState<KnowledgeRole>('OPERATOR');
+  const [newUserPasscode, setNewUserPasscode] = useState('');
+  const [creatingUser, setCreatingUser] = useState(false);
+
   const [status, setStatus] = useState<KnowledgeSystemStatus | null>(null);
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
-  const [loadingList, setLoadingList] = useState(true);
+  const [loadingList, setLoadingList] = useState(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [globalNotice, setGlobalNotice] = useState<string | null>(null);
 
@@ -173,9 +231,9 @@ export const KnowledgeCenterView: React.FC = () => {
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   // Inspector tabs & source preview filters
-  const [inspectorTab, setInspectorTab] = useState<'SOURCES' | 'AGENT_TEST' | 'METADATA'>(
-    'SOURCES'
-  );
+  const [inspectorTab, setInspectorTab] = useState<
+    'SOURCES' | 'AGENT_TEST' | 'METADATA' | 'VERSIONS'
+  >('SOURCES');
   const [pageFilter, setPageFilter] = useState<number | 'ALL'>('ALL');
   const [chunkFilterText, setChunkFilterText] = useState('');
 
@@ -193,22 +251,27 @@ export const KnowledgeCenterView: React.FC = () => {
   const [uploadPanelOpen, setUploadPanelOpen] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadTitle, setUploadTitle] = useState('');
-  const [uploadCategory, setUploadCategory] = useState(DEFAULT_CATEGORIES[0]);
+  const [uploadCategories, setUploadCategories] = useState<string[]>([DEFAULT_CATEGORIES[0]]);
   const [uploadTagInput, setUploadTagInput] = useState('');
   const [uploadTags, setUploadTags] = useState<string[]>([]);
   const [uploadAgents, setUploadAgents] = useState<AgentId[]>(['PRODUCT_AGENT']);
+  const [uploadAllowedRoles, setUploadAllowedRoles] = useState<KnowledgeRole[]>([...ALL_ROLES]);
+  const [uploadValidUntil, setUploadValidUntil] = useState('');
   const [uploadSyncGemini, setUploadSyncGemini] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   // Metadata editing state
   const [editTitle, setEditTitle] = useState('');
-  const [editCategory, setEditCategory] = useState('');
+  const [editCategories, setEditCategories] = useState<string[]>([]);
   const [editTags, setEditTags] = useState<string[]>([]);
   const [editTagInput, setEditTagInput] = useState('');
   const [editAgents, setEditAgents] = useState<AgentId[]>([]);
+  const [editAllowedRoles, setEditAllowedRoles] = useState<KnowledgeRole[]>([...ALL_ROLES]);
+  const [editValidUntil, setEditValidUntil] = useState('');
+  const [editIsOutdated, setEditIsOutdated] = useState(false);
   const [savingMeta, setSavingMeta] = useState(false);
 
-  // Delete & Reindex inline confirmation
+  // Delete, Reindex, OCR inline confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busyDocActionId, setBusyDocActionId] = useState<string | null>(null);
 
@@ -221,6 +284,39 @@ export const KnowledgeCenterView: React.FC = () => {
   const [testingAgent, setTestingAgent] = useState(false);
   const [testResult, setTestResult] = useState<KnowledgeAgentTestResult | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
+
+  const currentUser = authStatus?.user ?? null;
+  const canWriteDocs = currentUser?.role === 'ADMIN' || currentUser?.role === 'OPERATOR';
+  const canDeleteDocs = currentUser?.role === 'ADMIN';
+  const canTestAgents =
+    currentUser?.role === 'ADMIN' ||
+    currentUser?.role === 'OPERATOR' ||
+    currentUser?.role === 'AUDITOR';
+  const canViewAudit = currentUser?.role === 'ADMIN' || currentUser?.role === 'AUDITOR';
+
+  const refreshAuthStatus = useCallback(async () => {
+    setAuthLoading(true);
+    try {
+      const st = await getKnowledgeAuthStatus();
+      setAuthStatus(st);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Błąd sprawdzania sesji Centrum Wiedzy.');
+    } finally {
+      setAuthLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshAuthStatus();
+    const unsub = subscribeKnowledgeSession((user) => {
+      setAuthStatus((prev) =>
+        prev
+          ? { ...prev, authenticated: Boolean(user), user }
+          : { initialized: true, passcodeConfigured: false, authenticated: Boolean(user), user }
+      );
+    });
+    return unsub;
+  }, [refreshAuthStatus]);
 
   const loadLibraryAndStatus = useCallback(async (keepSelectionId?: string | null) => {
     setLoadingList(true);
@@ -257,8 +353,37 @@ export const KnowledgeCenterView: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    void loadLibraryAndStatus();
-  }, [loadLibraryAndStatus]);
+    if (authStatus?.authenticated) {
+      void loadLibraryAndStatus();
+    } else {
+      setDocuments([]);
+      setStatus(null);
+      setSelectedDocId(null);
+    }
+  }, [authStatus?.authenticated, loadLibraryAndStatus]);
+
+  const loadSecurityPanelData = useCallback(async () => {
+    if (!canViewAudit) return;
+    setLoadingSecurityData(true);
+    try {
+      const logsPromise = getKnowledgeAuditLog(80);
+      const usersPromise =
+        currentUser?.role === 'ADMIN' ? listKnowledgeUsers() : Promise.resolve([]);
+      const [logs, users] = await Promise.all([logsPromise, usersPromise]);
+      setAuditEntries(logs);
+      setUsersList(users);
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : 'Nie udało się wczytać logów audytowych.');
+    } finally {
+      setLoadingSecurityData(false);
+    }
+  }, [canViewAudit, currentUser?.role]);
+
+  useEffect(() => {
+    if (securityPanelOpen && authStatus?.authenticated) {
+      void loadSecurityPanelData();
+    }
+  }, [securityPanelOpen, authStatus?.authenticated, loadSecurityPanelData]);
 
   const loadDocumentDetail = useCallback(async (docId: string) => {
     setLoadingDetail(true);
@@ -267,9 +392,16 @@ export const KnowledgeCenterView: React.FC = () => {
       setSelectedDocDetail(detail.document);
       setDocChunks(detail.chunks);
       setEditTitle(detail.document.title);
-      setEditCategory(detail.document.category);
+      setEditCategories(
+        detail.document.categories?.length > 0
+          ? detail.document.categories
+          : [detail.document.category]
+      );
       setEditTags(detail.document.tags);
       setEditAgents(detail.document.assignedAgents);
+      setEditAllowedRoles(detail.document.allowedRoles || [...ALL_ROLES]);
+      setEditValidUntil(detail.document.validUntil || '');
+      setEditIsOutdated(Boolean(detail.document.isOutdated));
       setPageFilter('ALL');
       setChunkFilterText('');
       if (detail.document.assignedAgents.length > 0) {
@@ -285,24 +417,110 @@ export const KnowledgeCenterView: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (selectedDocId) {
+    if (selectedDocId && authStatus?.authenticated) {
       void loadDocumentDetail(selectedDocId);
     } else {
       setSelectedDocDetail(null);
       setDocChunks([]);
     }
-  }, [selectedDocId, loadDocumentDetail]);
+  }, [selectedDocId, authStatus?.authenticated, loadDocumentDetail]);
+
+  const handleAuthSetupSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthSubmitting(true);
+    setAuthError(null);
+    try {
+      const res = await setupKnowledgeAdmin({
+        username: authUsername,
+        displayName: authDisplayName,
+        passcode: authPasscode,
+      });
+      setAuthStatus({
+        initialized: true,
+        passcodeConfigured: false,
+        authenticated: true,
+        user: res.user,
+      });
+      setAuthPasscode('');
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Błąd konfiguracji administratora.');
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleAuthLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthSubmitting(true);
+    setAuthError(null);
+    try {
+      const res = await loginKnowledgeUser({
+        username: authUsername,
+        passcode: authPasscode,
+      });
+      setAuthStatus((prev) => ({
+        initialized: true,
+        passcodeConfigured: prev?.passcodeConfigured ?? false,
+        authenticated: true,
+        user: res.user,
+      }));
+      setAuthPasscode('');
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Błąd logowania.');
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await logoutKnowledgeUser();
+    setSecurityPanelOpen(false);
+    setUploadPanelOpen(false);
+    await refreshAuthStatus();
+  };
+
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingUser(true);
+    setGlobalError(null);
+    try {
+      await createKnowledgeUser({
+        username: newUserUsername,
+        displayName: newUserDisplayName || newUserUsername,
+        role: newUserRole,
+        passcode: newUserPasscode,
+      });
+      setNewUserUsername('');
+      setNewUserDisplayName('');
+      setNewUserPasscode('');
+      setGlobalNotice(`Utworzono konto ${newUserUsername} (${PL_ROLE_LABELS[newUserRole]}).`);
+      await loadSecurityPanelData();
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : 'Błąd tworzenia użytkownika.');
+    } finally {
+      setCreatingUser(false);
+    }
+  };
 
   const availableCategories = useMemo(() => {
     const set = new Set<string>(DEFAULT_CATEGORIES);
-    documents.forEach((d) => set.add(d.category));
+    documents.forEach((d) => {
+      set.add(d.category);
+      d.categories?.forEach((c) => set.add(c));
+    });
     return Array.from(set);
   }, [documents]);
 
   const filteredDocuments = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return documents.filter((doc) => {
-      if (categoryFilter !== 'ALL' && doc.category !== categoryFilter) return false;
+      if (
+        categoryFilter !== 'ALL' &&
+        doc.category !== categoryFilter &&
+        !(doc.categories || []).includes(categoryFilter)
+      ) {
+        return false;
+      }
       if (agentFilter !== 'ALL' && !doc.assignedAgents.includes(agentFilter)) return false;
       if (fileTypeFilter !== 'ALL' && doc.fileType !== fileTypeFilter) return false;
       if (tagFilter && !doc.tags.some((t) => t.toLowerCase() === tagFilter.toLowerCase())) {
@@ -313,6 +531,7 @@ export const KnowledgeCenterView: React.FC = () => {
         doc.title.toLowerCase().includes(q) ||
         doc.originalFileName.toLowerCase().includes(q) ||
         doc.category.toLowerCase().includes(q) ||
+        (doc.categories || []).some((c) => c.toLowerCase().includes(q)) ||
         doc.tags.some((t) => t.toLowerCase().includes(q))
       );
     });
@@ -356,8 +575,8 @@ export const KnowledgeCenterView: React.FC = () => {
     setEditTagInput('');
   };
 
-  const toggleAgentInList = (list: AgentId[], id: AgentId): AgentId[] =>
-    list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+  const toggleItemInList = <T,>(list: T[], item: T): T[] =>
+    list.includes(item) ? list.filter((i) => i !== item) : [...list, item];
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -371,12 +590,16 @@ export const KnowledgeCenterView: React.FC = () => {
     setGlobalNotice(null);
 
     try {
+      const primaryCat = uploadCategories[0] || DEFAULT_CATEGORIES[0];
       const resp = await uploadKnowledgeDocument({
         file: uploadFile,
         title: uploadTitle.trim() || uploadFile.name.replace(/\.[^.]+$/, ''),
-        category: uploadCategory,
+        category: primaryCat,
+        categories: uploadCategories,
         tags: uploadTags,
         assignedAgents: uploadAgents,
+        allowedRoles: uploadAllowedRoles,
+        validUntil: uploadValidUntil || null,
         syncGemini: uploadSyncGemini,
       });
 
@@ -388,6 +611,7 @@ export const KnowledgeCenterView: React.FC = () => {
       setUploadFile(null);
       setUploadTitle('');
       setUploadTags([]);
+      setUploadValidUntil('');
       setUploadPanelOpen(false);
       await loadLibraryAndStatus(resp.document.id);
     } catch (err) {
@@ -404,15 +628,24 @@ export const KnowledgeCenterView: React.FC = () => {
     setGlobalError(null);
     setGlobalNotice(null);
     try {
-      const updated = await updateKnowledgeDocument(selectedDocDetail.id, {
+      const cats = editCategories.length > 0 ? editCategories : [selectedDocDetail.category];
+      const patchPayload: Parameters<typeof updateKnowledgeDocument>[1] = {
         title: editTitle,
-        category: editCategory,
+        category: cats[0],
+        categories: cats,
         tags: editTags,
         assignedAgents: editAgents,
-      });
+        validUntil: editValidUntil || null,
+        isOutdated: editIsOutdated,
+      };
+      if (canDeleteDocs) {
+        patchPayload.allowedRoles = editAllowedRoles;
+      }
+
+      const updated = await updateKnowledgeDocument(selectedDocDetail.id, patchPayload);
       setSelectedDocDetail(updated);
       setDocuments((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
-      setGlobalNotice(`Zapisano metadane i przypisania agentów dla "${updated.title}".`);
+      setGlobalNotice(`Zapisano metadane (wersja v${updated.version}) dla "${updated.title}".`);
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : 'Błąd zapisu metadanych.');
     } finally {
@@ -433,12 +666,36 @@ export const KnowledgeCenterView: React.FC = () => {
       const st = await getKnowledgeStatus();
       setStatus(st);
       setGlobalNotice(
-        updated.indexStatus === 'GEMINI_SYNCED'
+        updated.indexStatus === 'OCR_REQUIRED'
+          ? `Dokument "${updated.title}" nie posiada warstwy tekstowej — wymaga OCR.`
+          : updated.indexStatus === 'GEMINI_SYNCED'
           ? `Dokument "${updated.title}" został zsynchronizowany z Gemini File Search.`
           : `Dokument "${updated.title}" został ponownie zindeksowany lokalnie.`
       );
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : 'Błąd reindeksacji dokumentu.');
+    } finally {
+      setBusyDocActionId(null);
+    }
+  };
+
+  const handleRunOcr = async (doc: KnowledgeDocument) => {
+    setBusyDocActionId(doc.id);
+    setGlobalError(null);
+    setGlobalNotice(null);
+    try {
+      const updated = await runKnowledgeDocumentOcr(doc.id);
+      setDocuments((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+      if (selectedDocId === doc.id) {
+        await loadDocumentDetail(doc.id);
+      }
+      const st = await getKnowledgeStatus();
+      setStatus(st);
+      setGlobalNotice(
+        `OCR ukończony dla "${updated.title}" — rozpoznano ${updated.extractedCharsCount} znaków w ${updated.chunkCount} fragmentach.`
+      );
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : 'Błąd wykonania OCR.');
     } finally {
       setBusyDocActionId(null);
     }
@@ -514,15 +771,160 @@ export const KnowledgeCenterView: React.FC = () => {
     return map;
   }, [agents]);
 
+  // =============================================
+  // RENDER AUTHENTICATION / FIRST-RUN SETUP GATE
+  // =============================================
+  if (authLoading) {
+    return (
+      <Win95Window
+        title="CENTRUM WIEDZY · WERYFIKACJA SESJI BEZPIECZEŃSTWA"
+        icon={<Shield className="w-4 h-4" />}
+      >
+        <div className="p-8 flex items-center justify-center gap-2 text-xs text-[#525252]">
+          <Loader2 className="w-4 h-4 animate-spin" />
+          <span>Sprawdzanie statusu uwierzytelnienia Centrum Wiedzy...</span>
+        </div>
+      </Win95Window>
+    );
+  }
+
+  if (!authStatus?.authenticated) {
+    const needsSetup = !authStatus?.initialized;
+    return (
+      <div className="max-w-xl mx-auto mt-4">
+        <Win95Window
+          title={
+            needsSetup
+              ? 'CENTRUM WIEDZY · KONFIGURACJA POCZĄTKOWA ADMINISTRATORA'
+              : 'CENTRUM WIEDZY · LOGOWANIE RBAC'
+          }
+          subtitle="Dostęp do dokumentów firmowych chroniony uwierzytelnieniem serwerowym"
+          icon={<KeyRound className="w-4 h-4" />}
+        >
+          <div className="space-y-3">
+            <div className="win95-sunken p-2.5 bg-[#F6F9FC] text-xs text-[#202020] space-y-1">
+              <div className="font-bold text-[#1B365D] flex items-center gap-1.5">
+                <Shield className="w-4 h-4 text-[#16803C]" />
+                <span>
+                  {needsSetup
+                    ? 'Pierwsze uruchomienie chronionej bazy wiedzy MILVITA'
+                    : 'Wymagane uwierzytelnienie w module Centrum Wiedzy'}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#404040]">
+                {needsSetup
+                  ? 'Utwórz początkowe konto Administratora (ADMINISTRATOR) i hasło dostępowe (min. 8 znaków). Token sesyjny jest utrzymywany wyłącznie w pamięci operacyjnej przeglądarki.'
+                  : authStatus?.passcodeConfigured
+                  ? 'Zaloguj się kontem użytkownika lub jako "admin" z użyciem hasła MILVITA_ADMIN_PASSCODE skonfigurowanego po stronie serwera.'
+                  : 'Podaj login i hasło swojego konta (ADMINISTRATOR, OPERATOR, AUDYTOR lub OBSERWATOR).'}
+              </p>
+            </div>
+
+            {authError && (
+              <div className="win95-sunken p-2 bg-[#FBEAEA] border border-[#C83B35] text-xs text-[#9E241F] flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{authError}</span>
+              </div>
+            )}
+
+            <form
+              onSubmit={needsSetup ? handleAuthSetupSubmit : handleAuthLoginSubmit}
+              className="space-y-2.5"
+            >
+              <div>
+                <label className="block text-[11px] font-bold text-[#202020] mb-1">
+                  Nazwa użytkownika (login)
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={authUsername}
+                  onChange={(e) => setAuthUsername(e.target.value)}
+                  placeholder="admin"
+                  className="win95-sunken w-full px-2.5 py-1.5 text-xs bg-white font-mono"
+                />
+              </div>
+
+              {needsSetup && (
+                <div>
+                  <label className="block text-[11px] font-bold text-[#202020] mb-1">
+                    Nazwa wyświetlana (np. imię / stanowisko)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={authDisplayName}
+                    onChange={(e) => setAuthDisplayName(e.target.value)}
+                    placeholder="Administrator MILVITA"
+                    className="win95-sunken w-full px-2.5 py-1.5 text-xs bg-white"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#202020] mb-1">
+                  Hasło dostępowe {needsSetup ? '(min. 8 znaków)' : ''}
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={needsSetup ? 8 : 1}
+                  value={authPasscode}
+                  onChange={(e) => setAuthPasscode(e.target.value)}
+                  placeholder="••••••••"
+                  className="win95-sunken w-full px-2.5 py-1.5 text-xs bg-white font-mono"
+                />
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <button
+                  type="submit"
+                  disabled={authSubmitting}
+                  className="win95-btn-lime px-4 py-1.5 text-xs"
+                >
+                  {authSubmitting ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <KeyRound className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {needsSetup
+                      ? 'Utwórz konto ADMINISTRATORA i otwórz bazę wiedzy'
+                      : 'Zaloguj do Centrum Wiedzy'}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </Win95Window>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3">
       {/* Header & Server Status Bar */}
       <Win95Window
-        title="KNOWLEDGE CENTER · BAZA WIEDZY I GEMINI FILE SEARCH"
-        subtitle="Przechowywanie, indeksacja i testowanie wiedzy agentów po stronie serwera"
+        title="CENTRUM WIEDZY · BAZA WIEDZY I GEMINI FILE SEARCH"
+        subtitle="Chronione repozytorium serwerowe, OCR, kontrola cytowań i integracja z Orkiestratorem"
         icon={<BookOpen className="w-4 h-4" />}
         headerRight={
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="px-2 py-0.5 bg-[#172604] text-[#84CC16] font-mono text-[10px] font-bold rounded-[2px]">
+              {currentUser?.username} · {currentUser ? PL_ROLE_LABELS[currentUser.role] : ''}
+            </span>
+            {canViewAudit && (
+              <button
+                onClick={() => setSecurityPanelOpen((v) => !v)}
+                className="win95-btn px-2 py-1 text-[11px]"
+                title="Audyt operacji, role RBAC i architektura trwałości danych"
+              >
+                <Shield className="w-3.5 h-3.5 text-[#1B365D]" />
+                <span className="hidden md:inline">
+                  {securityPanelOpen ? 'Ukryj Audyt/RBAC' : 'Audyt & Trwałość'}
+                </span>
+              </button>
+            )}
             <button
               onClick={() => void loadLibraryAndStatus(selectedDocId)}
               disabled={loadingList}
@@ -532,23 +934,32 @@ export const KnowledgeCenterView: React.FC = () => {
               <RefreshCw className={`w-3.5 h-3.5 ${loadingList ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Odśwież</span>
             </button>
+            {canWriteDocs && (
+              <button
+                onClick={() => setUploadPanelOpen((v) => !v)}
+                className="win95-btn-lime px-2.5 py-1 text-[11px]"
+              >
+                <FilePlus2 className="w-3.5 h-3.5" />
+                <span>{uploadPanelOpen ? 'Ukryj wgrywanie' : '+ Dodaj dokument'}</span>
+              </button>
+            )}
             <button
-              onClick={() => setUploadPanelOpen((v) => !v)}
-              className="win95-btn-lime px-2.5 py-1 text-[11px]"
+              onClick={() => void handleLogout()}
+              className="win95-btn px-2 py-1 text-[11px] text-[#9E241F]"
+              title="Wyloguj sesję Centrum Wiedzy"
             >
-              <FilePlus2 className="w-3.5 h-3.5" />
-              <span>{uploadPanelOpen ? 'Ukryj wgrywanie' : '+ Dodaj dokument'}</span>
+              <LogOut className="w-3.5 h-3.5" />
             </button>
           </div>
         }
       >
         <div className="space-y-2.5">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+          <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
             <div className="win95-sunken p-2 bg-white">
-              <div className="text-[10px] font-mono text-[#525252]">BACKEND REPOZYTORIUM</div>
+              <div className="text-[10px] font-mono text-[#525252]">BEZPIECZEŃSTWO RBAC</div>
               <div className="text-xs font-bold text-[#16803C] flex items-center gap-1 mt-0.5">
-                <Database className="w-3.5 h-3.5" />
-                <span>SERWER AKTYWNY</span>
+                <Shield className="w-3.5 h-3.5" />
+                <span>SESJA {currentUser ? PL_ROLE_LABELS[currentUser.role] : ''}</span>
               </div>
             </div>
 
@@ -574,13 +985,28 @@ export const KnowledgeCenterView: React.FC = () => {
             </div>
 
             <div className="win95-sunken p-2 bg-white">
-              <div className="text-[10px] font-mono text-[#525252]">GEMINI SYNCED</div>
-              <div className="text-sm font-mono font-bold text-[#1B365D] tabular-nums mt-0.5">
-                {status ? status.geminiSyncedDocuments : '—'}
+              <div className="text-[10px] font-mono text-[#525252]">WYMAGANY OCR</div>
+              <div
+                className={`text-sm font-mono font-bold tabular-nums mt-0.5 ${
+                  (status?.ocrRequiredDocuments ?? 0) > 0 ? 'text-[#9A6700]' : 'text-[#202020]'
+                }`}
+              >
+                {status ? status.ocrRequiredDocuments : '—'}
               </div>
             </div>
 
-            <div className="win95-sunken p-2 bg-white col-span-2 md:col-span-1">
+            <div className="win95-sunken p-2 bg-white">
+              <div className="text-[10px] font-mono text-[#525252]">NIEAKTUALNE</div>
+              <div
+                className={`text-sm font-mono font-bold tabular-nums mt-0.5 ${
+                  (status?.outdatedDocuments ?? 0) > 0 ? 'text-[#C83B35]' : 'text-[#202020]'
+                }`}
+              >
+                {status ? status.outdatedDocuments : '—'}
+              </div>
+            </div>
+
+            <div className="win95-sunken p-2 bg-white">
               <div className="text-[10px] font-mono text-[#525252]">FRAGMENTY (STRONY)</div>
               <div className="text-sm font-mono font-bold text-[#202020] tabular-nums mt-0.5">
                 {status ? status.totalChunks : '—'}
@@ -590,11 +1016,13 @@ export const KnowledgeCenterView: React.FC = () => {
 
           <div className="win95-sunken px-2.5 py-1.5 bg-[#F6F9FC] text-[11px] text-[#303030] flex flex-wrap items-center justify-between gap-2">
             <span>
-              Dokumenty PDF, DOCX i TXT są walidowane, dzielone na strony i przechowywane wyłącznie po stronie serwera. Klucze API nie są przesyłane ani zapisywane w przeglądarce.
+              Sterowniki trwałości: <strong>{status?.persistence.blobStorageDriver || 'LOCAL'}</strong> ·{' '}
+              <strong>{status?.persistence.metadataStoreDriver || 'LOCAL'}</strong> ·{' '}
+              <strong>{status?.persistence.registryDriver || 'DEFERRED'}</strong>
             </span>
             {status?.fileSearchStoreName && (
               <span className="font-mono text-[10px] text-[#1B365D]">
-                Store: {status.fileSearchStoreName}
+                Magazyn: {status.fileSearchStoreName}
               </span>
             )}
           </div>
@@ -631,8 +1059,179 @@ export const KnowledgeCenterView: React.FC = () => {
         </div>
       </Win95Window>
 
+      {/* Security, Audit Log & Persistence Migration Architecture Panel */}
+      {securityPanelOpen && canViewAudit && (
+        <Win95Window
+          title="BEZPIECZEŃSTWO RBAC, ARCHITEKTURA TRWAŁOŚCI I REJESTR AUDYTOWY"
+          icon={<Shield className="w-4 h-4" />}
+          headerRight={
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => void loadSecurityPanelData()}
+                className="win95-btn px-2 py-0.5 text-[10px]"
+              >
+                Odśwież logi
+              </button>
+              <button
+                onClick={() => setSecurityPanelOpen(false)}
+                className="win95-btn px-2 py-0.5 text-[10px]"
+              >
+                Zamknij
+              </button>
+            </div>
+          }
+        >
+          <div className="space-y-3">
+            {/* Persistence Migration Blueprint */}
+            <div className="win95-sunken p-2.5 bg-white grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px]">
+              <div>
+                <div className="font-mono text-[10px] text-[#525252]">MAGAZYN PLIKÓW (BLOB)</div>
+                <div className="font-bold text-[#1B365D]">{status?.persistence.blobStorageDriver}</div>
+                <div className="text-[10px] text-[#525252] mt-0.5">
+                  Cel: {status?.persistence.migrationTargets.blobStorage}
+                </div>
+              </div>
+              <div>
+                <div className="font-mono text-[10px] text-[#525252]">BAZA METADANYCH I WERSJI</div>
+                <div className="font-bold text-[#1B365D]">{status?.persistence.metadataStoreDriver}</div>
+                <div className="text-[10px] text-[#525252] mt-0.5">
+                  Cel: {status?.persistence.migrationTargets.metadataDatabase}
+                </div>
+              </div>
+              <div>
+                <div className="font-mono text-[10px] text-[#525252]">REJESTR MILVITA (AIRTABLE)</div>
+                <div className="font-bold text-[#9A6700]">{status?.persistence.registryDriver}</div>
+                <div className="text-[10px] text-[#525252] mt-0.5">
+                  Cel: {status?.persistence.migrationTargets.milvitaRegistry}
+                </div>
+              </div>
+            </div>
+
+            {/* Admin User Provisioning */}
+            {currentUser?.role === 'ADMIN' && (
+              <div className="win95-sunken p-2.5 bg-[#FAFAFA] space-y-2">
+                <div className="text-xs font-bold text-[#202020] flex items-center gap-1.5">
+                  <UserPlus className="w-3.5 h-3.5 text-[#1B365D]" />
+                  <span>Konta RBAC Centrum Wiedzy ({usersList.length})</span>
+                </div>
+
+                <form onSubmit={handleCreateUser} className="grid grid-cols-1 sm:grid-cols-5 gap-1.5">
+                  <input
+                    type="text"
+                    required
+                    value={newUserUsername}
+                    onChange={(e) => setNewUserUsername(e.target.value)}
+                    placeholder="Login (np. operator1)"
+                    className="win95-sunken px-2 py-1 text-xs bg-white font-mono"
+                  />
+                  <input
+                    type="text"
+                    value={newUserDisplayName}
+                    onChange={(e) => setNewUserDisplayName(e.target.value)}
+                    placeholder="Nazwa wyświetlana"
+                    className="win95-sunken px-2 py-1 text-xs bg-white"
+                  />
+                  <select
+                    value={newUserRole}
+                    onChange={(e) => setNewUserRole(e.target.value as KnowledgeRole)}
+                    className="win95-sunken px-2 py-1 text-xs bg-white font-mono"
+                  >
+                    {ALL_ROLES.map((r) => (
+                      <option key={r} value={r}>
+                        {PL_ROLE_LABELS[r]}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={newUserPasscode}
+                    onChange={(e) => setNewUserPasscode(e.target.value)}
+                    placeholder="Hasło (min. 8 zn.)"
+                    className="win95-sunken px-2 py-1 text-xs bg-white font-mono"
+                  />
+                  <button
+                    type="submit"
+                    disabled={creatingUser}
+                    className="win95-btn-primary px-2.5 py-1 text-xs"
+                  >
+                    {creatingUser ? 'Tworzenie...' : '+ Dodaj użytkownika'}
+                  </button>
+                </form>
+
+                {usersList.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {usersList.map((u) => (
+                      <span
+                        key={u.id}
+                        className="px-2 py-0.5 bg-white border border-[#B0B0B0] text-[10px] font-mono rounded-[2px]"
+                      >
+                        <strong>{u.username}</strong> ({PL_ROLE_LABELS[u.role] ?? u.role})
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Audit Log Table */}
+            <div className="win95-sunken bg-white p-2 max-h-60 overflow-y-auto">
+              {loadingSecurityData ? (
+                <div className="p-4 text-center text-xs text-[#525252]">
+                  Wczytywanie historii operacji administracyjnych...
+                </div>
+              ) : auditEntries.length === 0 ? (
+                <div className="p-4 text-center text-xs text-[#525252]">
+                  Brak zarejestrowanych wpisów audytowych.
+                </div>
+              ) : (
+                <table className="w-full text-left border-collapse text-[11px]">
+                  <thead>
+                    <tr className="border-b border-[#C0C0C0] font-mono text-[10px] text-[#525252]">
+                      <th className="py-1 pr-2">Czas</th>
+                      <th className="py-1 pr-2">Aktor</th>
+                      <th className="py-1 pr-2">Akcja</th>
+                      <th className="py-1 pr-2">Status</th>
+                      <th className="py-1">Szczegóły</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EAEAEA]">
+                    {auditEntries.map((entry) => (
+                      <tr key={entry.id}>
+                        <td className="py-1 pr-2 font-mono text-[10px] whitespace-nowrap">
+                          {formatDateTime(entry.timestamp)}
+                        </td>
+                        <td className="py-1 pr-2 font-mono text-[10px] whitespace-nowrap">
+                          {entry.actorName} ({PL_ROLE_LABELS[entry.actorRole] ?? entry.actorRole})
+                        </td>
+                        <td className="py-1 pr-2 font-mono font-bold text-[10px] whitespace-nowrap">
+                          {PL_AUDIT_ACTION_LABELS[entry.action] ?? entry.action}
+                        </td>
+                        <td className="py-1 pr-2 font-mono text-[10px]">
+                          <span
+                            className={
+                              entry.outcome === 'SUCCESS'
+                                ? 'text-[#16803C] font-bold'
+                                : 'text-[#C83B35] font-bold'
+                            }
+                          >
+                            {PL_AUDIT_OUTCOME_LABELS[entry.outcome] ?? entry.outcome}
+                          </span>
+                        </td>
+                        <td className="py-1 text-[#303030]">{entry.detail}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        </Win95Window>
+      )}
+
       {/* Upload Document Window */}
-      {uploadPanelOpen && (
+      {uploadPanelOpen && canWriteDocs && (
         <Win95Window
           title="DODAJ DOKUMENT DO BAZY WIEDZY (PDF / DOCX / TXT)"
           icon={<Upload className="w-4 h-4" />}
@@ -683,27 +1282,45 @@ export const KnowledgeCenterView: React.FC = () => {
                   placeholder="np. Specyfikacja SWZ 2. RBLog 2026"
                   className="win95-sunken w-full px-2.5 py-1.5 text-xs bg-white"
                 />
+                <label className="block text-[11px] font-bold text-[#202020] mt-2 mb-1">
+                  Data ważności (opcjonalnie)
+                </label>
+                <input
+                  type="date"
+                  value={uploadValidUntil}
+                  onChange={(e) => setUploadValidUntil(e.target.value)}
+                  className="win95-sunken w-full px-2.5 py-1 text-xs bg-white font-mono"
+                />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-[#202020] mb-1">
-                  3. Kategoria operacyjna
+                  3. Kategorie operacyjne (wiele wyboru)
                 </label>
-                <select
-                  value={uploadCategory}
-                  onChange={(e) => setUploadCategory(e.target.value)}
-                  className="win95-sunken w-full px-2 py-1.5 text-xs bg-white"
-                >
-                  {availableCategories.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
+                <div className="win95-sunken p-2 bg-white grid grid-cols-2 gap-1 max-h-28 overflow-y-auto">
+                  {availableCategories.map((cat) => {
+                    const checked = uploadCategories.includes(cat);
+                    return (
+                      <label key={cat} className="flex items-center gap-1 text-[10px] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setUploadCategories((prev) => {
+                              const next = toggleItemInList(prev, cat);
+                              return next.length > 0 ? next : [cat];
+                            })
+                          }
+                        />
+                        <span className="truncate">{cat}</span>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
               {/* Tags */}
               <div>
                 <label className="block text-[11px] font-bold text-[#202020] mb-1">
@@ -720,15 +1337,15 @@ export const KnowledgeCenterView: React.FC = () => {
                         handleAddUploadTag();
                       }
                     }}
-                    placeholder="Wpisz tag (np. AQAP 2110, FRH) i naciśnij Dodaj"
-                    className="win95-sunken flex-1 px-2.5 py-1 text-xs bg-white"
+                    placeholder="Wpisz tag i Dodaj"
+                    className="win95-sunken flex-1 px-2 py-1 text-xs bg-white"
                   />
                   <button
                     type="button"
                     onClick={handleAddUploadTag}
-                    className="win95-btn px-2.5 py-1 text-xs"
+                    className="win95-btn px-2 py-1 text-xs"
                   >
-                    Dodaj tag
+                    Dodaj
                   </button>
                 </div>
                 {uploadTags.length > 0 && (
@@ -745,7 +1362,6 @@ export const KnowledgeCenterView: React.FC = () => {
                             setUploadTags((prev) => prev.filter((item) => item !== t))
                           }
                           className="font-bold hover:text-[#C83B35]"
-                          aria-label={`Usuń tag ${t}`}
                         >
                           ×
                         </button>
@@ -758,15 +1374,15 @@ export const KnowledgeCenterView: React.FC = () => {
               {/* Agents assignment */}
               <div>
                 <label className="block text-[11px] font-bold text-[#202020] mb-1">
-                  5. Przypisz dokument do wybranych agentów AI
+                  5. Przypisz dokument do agentów AI
                 </label>
-                <div className="win95-sunken p-2 bg-white grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <div className="win95-sunken p-2 bg-white grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-1">
                   {agents.map((ag) => {
                     const checked = uploadAgents.includes(ag.id);
                     return (
                       <label
                         key={ag.id}
-                        className={`flex items-center gap-1.5 px-1.5 py-1 text-[11px] rounded-[2px] border cursor-pointer ${
+                        className={`flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded-[2px] border cursor-pointer ${
                           checked
                             ? 'bg-[#E6F4EA] border-[#16803C] font-semibold'
                             : 'bg-[#F8F8F8] border-[#D0D0D0]'
@@ -776,10 +1392,42 @@ export const KnowledgeCenterView: React.FC = () => {
                           type="checkbox"
                           checked={checked}
                           onChange={() =>
-                            setUploadAgents((prev) => toggleAgentInList(prev, ag.id))
+                            setUploadAgents((prev) => toggleItemInList(prev, ag.id))
                           }
                         />
-                        <span className="truncate font-mono text-[10px]">{ag.code}</span>
+                        <span className="truncate font-mono">{ag.code}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* RBAC Allowed Roles */}
+              <div>
+                <label className="block text-[11px] font-bold text-[#202020] mb-1">
+                  6. Dostęp RBAC (uprawnione role)
+                </label>
+                <div className="win95-sunken p-2 bg-white grid grid-cols-2 gap-1.5">
+                  {ALL_ROLES.map((r) => {
+                    const checked = uploadAllowedRoles.includes(r);
+                    return (
+                      <label
+                        key={r}
+                        className={`flex items-center gap-1.5 px-1.5 py-1 text-[10px] font-mono rounded-[2px] border cursor-pointer ${
+                          checked
+                            ? 'bg-[#EBF3FA] border-[#3478B8] font-bold'
+                            : 'bg-[#F8F8F8] border-[#D0D0D0]'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={r === 'ADMIN'}
+                          onChange={() =>
+                            setUploadAllowedRoles((prev) => toggleItemInList(prev, r))
+                          }
+                        />
+                        <span>{r}</span>
                       </label>
                     );
                   })}
@@ -995,6 +1643,11 @@ export const KnowledgeCenterView: React.FC = () => {
                       <span className="px-1.5 py-0.5 bg-[#FFF7DF] border border-[#D99B20] text-[#7A5200] font-mono text-[10px] font-bold rounded-[2px]">
                         Strona {hit.pageNumber}
                       </span>
+                      {hit.isOutdated && (
+                        <span className="px-1.5 py-0.5 bg-[#FBEAEA] border border-[#C83B35] text-[#C83B35] font-mono text-[10px] font-bold rounded-[2px]">
+                          NIEAKTUALNY
+                        </span>
+                      )}
                       <span className="text-[11px] font-mono text-[#525252]">
                         Sekcja: {hit.sectionTitle}
                       </span>
@@ -1037,13 +1690,15 @@ export const KnowledgeCenterView: React.FC = () => {
             </div>
           ) : filteredDocuments.length === 0 ? (
             <div className="win95-sunken p-6 bg-white text-center text-xs text-[#525252]">
-              Brak dokumentów spełniających wybrane kryteria. Użyj przycisku „+ Dodaj dokument”, aby wgrać plik PDF, DOCX lub TXT.
+              Brak dokumentów dostępnych dla Twojej roli lub spełniających aktywne filtry.
             </div>
           ) : (
             <div className="space-y-1.5 max-h-[640px] overflow-y-auto pr-0.5">
               {filteredDocuments.map((doc) => {
                 const isSelected = doc.id === selectedDocId;
                 const isBusy = busyDocActionId === doc.id;
+                const docCategories =
+                  doc.categories && doc.categories.length > 0 ? doc.categories : [doc.category];
                 return (
                   <div
                     key={doc.id}
@@ -1061,19 +1716,29 @@ export const KnowledgeCenterView: React.FC = () => {
                           <span className="text-xs font-bold text-[#202020] break-words">
                             {doc.title}
                           </span>
+                          {doc.isOutdated && (
+                            <span className="px-1 py-0.5 bg-[#FBEAEA] border border-[#C83B35] text-[#C83B35] font-mono text-[9px] font-bold rounded-[2px]">
+                              NIEAKTUALNY
+                            </span>
+                          )}
                         </div>
                         <div className="text-[10px] font-mono text-[#525252] truncate mt-0.5">
-                          {doc.originalFileName} · {formatBytes(doc.sizeBytes)} · {doc.pageCount}{' '}
-                          str. · {doc.chunkCount} fragm.
+                          {doc.originalFileName} · v{doc.version} · {formatBytes(doc.sizeBytes)} ·{' '}
+                          {doc.pageCount} str. · {doc.chunkCount} fragm.
                         </div>
                       </div>
                       <IndexStatusBadge status={doc.indexStatus} />
                     </div>
 
                     <div className="mt-2 flex flex-wrap items-center gap-1">
-                      <span className="px-1.5 py-0.5 bg-[#EFEFEF] border border-[#B0B0B0] text-[10px] font-semibold text-[#202020] rounded-[2px]">
-                        {doc.category}
-                      </span>
+                      {docCategories.map((cat) => (
+                        <span
+                          key={cat}
+                          className="px-1.5 py-0.5 bg-[#EFEFEF] border border-[#B0B0B0] text-[10px] font-semibold text-[#202020] rounded-[2px]"
+                        >
+                          {cat}
+                        </span>
+                      ))}
                       {doc.tags.map((t) => (
                         <button
                           key={t}
@@ -1108,57 +1773,73 @@ export const KnowledgeCenterView: React.FC = () => {
                         )}
                       </div>
 
-                      <div
-                        className="flex items-center gap-1"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            void handleReindexDoc(doc, Boolean(status?.geminiConfigured))
-                          }
-                          className="win95-btn px-1.5 py-0.5 text-[10px]"
-                          title="Ponownie przetwórz i zindeksuj dokument"
+                      {canWriteDocs && (
+                        <div
+                          className="flex items-center gap-1"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          {isBusy ? (
-                            <Loader2 className="w-3 h-3 animate-spin" />
-                          ) : (
-                            <RefreshCw className="w-3 h-3" />
-                          )}
-                          <span>Indeksuj</span>
-                        </button>
-
-                        {confirmDeleteId === doc.id ? (
-                          <div className="flex items-center gap-1">
+                          {(doc.ocrRequired || doc.indexStatus === 'OCR_REQUIRED') && (
                             <button
                               type="button"
                               disabled={isBusy}
-                              onClick={() => void handleDeleteDoc(doc)}
-                              className="px-1.5 py-0.5 text-[10px] font-bold bg-[#C83B35] text-white border border-[#7A1D19] rounded-[2px]"
+                              onClick={() => void handleRunOcr(doc)}
+                              className="win95-btn-lime px-1.5 py-0.5 text-[10px]"
+                              title="Uruchom rozpoznawanie OCR (Gemini)"
                             >
-                              Potwierdź
+                              <ScanText className="w-3 h-3" />
+                              <span>OCR</span>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="win95-btn px-1.5 py-0.5 text-[10px]"
-                            >
-                              Anuluj
-                            </button>
-                          </div>
-                        ) : (
+                          )}
+
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => setConfirmDeleteId(doc.id)}
-                            className="win95-btn px-1.5 py-0.5 text-[10px] text-[#9E241F]"
-                            title="Usuń dokument z serwera"
+                            onClick={() =>
+                              void handleReindexDoc(doc, Boolean(status?.geminiConfigured))
+                            }
+                            className="win95-btn px-1.5 py-0.5 text-[10px]"
+                            title="Ponownie przetwórz i zindeksuj dokument"
                           >
-                            <Trash2 className="w-3 h-3" />
+                            {isBusy ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <RefreshCw className="w-3 h-3" />
+                            )}
+                            <span>Indeksuj</span>
                           </button>
-                        )}
-                      </div>
+
+                          {canDeleteDocs &&
+                            (confirmDeleteId === doc.id ? (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleDeleteDoc(doc)}
+                                  className="px-1.5 py-0.5 text-[10px] font-bold bg-[#C83B35] text-white border border-[#7A1D19] rounded-[2px]"
+                                >
+                                  Potwierdź
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="win95-btn px-1.5 py-0.5 text-[10px]"
+                                >
+                                  Anuluj
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => setConfirmDeleteId(doc.id)}
+                                className="win95-btn px-1.5 py-0.5 text-[10px] text-[#9E241F]"
+                                title="Usuń dokument z serwera (ADMINISTRATOR)"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -1176,7 +1857,7 @@ export const KnowledgeCenterView: React.FC = () => {
           }
           subtitle={
             selectedDocDetail
-              ? `${selectedDocDetail.originalFileName} · ${selectedDocDetail.pageCount} stron`
+              ? `${selectedDocDetail.originalFileName} · v${selectedDocDetail.version} · ${selectedDocDetail.pageCount} str.`
               : undefined
           }
           icon={<FileText className="w-4 h-4" />}
@@ -1194,34 +1875,75 @@ export const KnowledgeCenterView: React.FC = () => {
               {/* Metadata summary strip */}
               <div className="win95-sunken p-2.5 bg-[#FAFAFA] grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
                 <div>
-                  <div className="text-[10px] font-mono text-[#525252]">FORMAT / ROZMIAR</div>
+                  <div className="text-[10px] font-mono text-[#525252]">FORMAT / WERSJA</div>
                   <div className="font-mono font-bold text-[#202020]">
-                    {selectedDocDetail.fileType} · {formatBytes(selectedDocDetail.sizeBytes)}
+                    {selectedDocDetail.fileType} · v{selectedDocDetail.version} ·{' '}
+                    {formatBytes(selectedDocDetail.sizeBytes)}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] font-mono text-[#525252]">STRONY / FRAGMENTY</div>
+                  <div className="text-[10px] font-mono text-[#525252]">STRONY / ZNAKI</div>
                   <div className="font-mono font-bold text-[#202020]">
-                    {selectedDocDetail.pageCount} str. / {selectedDocDetail.chunkCount} fragm.
+                    {selectedDocDetail.pageCount} str. / {selectedDocDetail.extractedCharsCount} zn.
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] font-mono text-[#525252]">ZINDEKSOWANO</div>
-                  <div className="font-mono text-[#202020]">
-                    {formatDateTime(selectedDocDetail.indexedAt)}
+                  <div className="text-[10px] font-mono text-[#525252]">STATUS OCR</div>
+                  <div className="font-mono font-bold text-[#202020]">
+                    {PL_OCR_STATUS_LABELS[selectedDocDetail.ocrStatus] ?? selectedDocDetail.ocrStatus}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] font-mono text-[#525252]">POCHODZENIE</div>
+                  <div className="text-[10px] font-mono text-[#525252]">WAŻNOŚĆ / ROLE</div>
                   <div className="font-mono text-[#202020]">
-                    {selectedDocDetail.isReferenceSeed ? 'Dokument referencyjny' : 'Wgrany plik'}
+                    {selectedDocDetail.validUntil || 'Bezterminowy'} ·{' '}
+                    {(selectedDocDetail.allowedRoles || []).length} ról
                   </div>
                 </div>
               </div>
 
+              {selectedDocDetail.isOutdated && (
+                <div className="win95-sunken p-2 bg-[#FDF5E6] border border-[#D99B20] text-xs text-[#7A5200] flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>
+                    Ten dokument jest oznaczony jako <strong>NIEAKTUALNY</strong>
+                    {selectedDocDetail.validUntil
+                      ? ` (data ważności: ${selectedDocDetail.validUntil})`
+                      : ''}
+                    . AGENT AUDYTOR będzie flagował jego użycie jako wymagające weryfikacji.
+                  </span>
+                </div>
+              )}
+
+              {(selectedDocDetail.ocrRequired || selectedDocDetail.indexStatus === 'OCR_REQUIRED') && (
+                <div className="win95-sunken p-2.5 bg-[#FDF5E6] border border-[#D99B20] flex flex-wrap items-center justify-between gap-2 text-xs text-[#7A5200]">
+                  <div className="flex items-center gap-2">
+                    <ScanText className="w-4 h-4 shrink-0" />
+                    <span>
+                      Wykryto skanowany PDF bez warstwy tekstowej (<strong>WYMAGANY OCR</strong>). Dokument nie jest jeszcze w pełni zindeksowany.
+                    </span>
+                  </div>
+                  {canWriteDocs && (
+                    <button
+                      type="button"
+                      disabled={busyDocActionId === selectedDocDetail.id}
+                      onClick={() => void handleRunOcr(selectedDocDetail)}
+                      className="win95-btn-lime px-2.5 py-1 text-xs"
+                    >
+                      {busyDocActionId === selectedDocDetail.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <ScanText className="w-3.5 h-3.5" />
+                      )}
+                      <span>Uruchom OCR (Gemini)</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
               {selectedDocDetail.errorMessage && (
                 <div className="win95-sunken p-2 bg-[#FBEAEA] border border-[#C83B35] text-xs text-[#9E241F]">
-                  Błąd indeksowania: {selectedDocDetail.errorMessage}
+                  Komunikat: {selectedDocDetail.errorMessage}
                 </div>
               )}
 
@@ -1258,7 +1980,18 @@ export const KnowledgeCenterView: React.FC = () => {
                   }
                 >
                   <Tag className="w-3.5 h-3.5" />
-                  <span>Kategoria, tagi i agenci</span>
+                  <span>Kategorie, RBAC i agenci</span>
+                </button>
+                <button
+                  onClick={() => setInspectorTab('VERSIONS')}
+                  className={
+                    inspectorTab === 'VERSIONS'
+                      ? 'win95-btn-primary px-3 py-1 text-xs'
+                      : 'win95-btn px-3 py-1 text-xs'
+                  }
+                >
+                  <History className="w-3.5 h-3.5" />
+                  <span>Wersje ({selectedDocDetail.versionHistory?.length || 1})</span>
                 </button>
               </div>
 
@@ -1310,7 +2043,9 @@ export const KnowledgeCenterView: React.FC = () => {
                     <div className="win95-sunken bg-white divide-y divide-[#DCDCDC] max-h-[460px] overflow-y-auto">
                       {visibleChunks.length === 0 ? (
                         <div className="p-4 text-xs text-[#525252] text-center">
-                          Brak fragmentów pasujących do filtra na wybranej stronie.
+                          {selectedDocDetail.ocrRequired
+                            ? 'Brak zindeksowanych fragmentów — dokument wymaga rozpoznania OCR.'
+                            : 'Brak fragmentów pasujących do filtra na wybranej stronie.'}
                         </div>
                       ) : (
                         visibleChunks.map((chunk) => (
@@ -1345,116 +2080,121 @@ export const KnowledgeCenterView: React.FC = () => {
               {/* TAB 2: Agent Knowledge Test */}
               {inspectorTab === 'AGENT_TEST' && (
                 <div className="space-y-3">
-                  <form onSubmit={handleRunAgentTest} className="space-y-2.5">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div>
-                        <label className="block text-[11px] font-bold text-[#202020] mb-1">
-                          Wybierz testowanego agenta AI
-                        </label>
-                        <select
-                          value={testAgentId}
-                          onChange={(e) => setTestAgentId(e.target.value as AgentId)}
-                          className="win95-sunken w-full px-2 py-1.5 text-xs bg-white"
-                        >
-                          {agents.map((ag) => {
-                            const assigned = selectedDocDetail.assignedAgents.includes(ag.id);
-                            return (
-                              <option key={ag.id} value={ag.id}>
-                                {ag.code} · {ag.name} {assigned ? '★ (przypisany)' : ''}
-                              </option>
-                            );
-                          })}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold text-[#202020] mb-1">
-                          Tryb odpowiedzi i wyszukiwania
-                        </label>
-                        <select
-                          value={testMode}
-                          onChange={(e) =>
-                            setTestMode(
-                              e.target.value as 'GEMINI_FILE_SEARCH' | 'LOCAL_EXCERPT_ONLY'
-                            )
-                          }
-                          className="win95-sunken w-full px-2 py-1.5 text-xs bg-white"
-                        >
-                          <option value="GEMINI_FILE_SEARCH">
-                            Gemini File Search API (AI + cytowania)
-                          </option>
-                          <option value="LOCAL_EXCERPT_ONLY">
-                            Indeks lokalny (deterministyczne fragmenty)
-                          </option>
-                        </select>
-                      </div>
+                  {!canTestAgents ? (
+                    <div className="win95-sunken p-4 bg-[#FDF5E6] border border-[#D99B20] text-xs text-[#7A5200]">
+                      Rola <strong>OBSERWATOR</strong> posiada dostęp wyłącznie do odczytu dokumentów. Testowanie wiedzy agentów wymaga roli ADMINISTRATOR, OPERATOR lub AUDYTOR.
                     </div>
-
-                    {testMode === 'GEMINI_FILE_SEARCH' && !status?.geminiConfigured && (
-                      <div className="win95-sunken p-2 bg-[#FDF5E6] border border-[#D99B20] text-[11px] text-[#7A5200]">
-                        Klucz <code>GEMINI_API_KEY</code> nie jest jeszcze ustawiony w sekretach serwera. Wywołanie Gemini File Search zwróci komunikat o braku klucza — do testu bez klucza API możesz użyć trybu „Indeks lokalny (deterministyczne fragmenty)”.
-                      </div>
-                    )}
-
-                    {/* Quick sample prompts */}
-                    <div>
-                      <div className="text-[10px] font-mono text-[#525252] mb-1">
-                        PRZYKŁADOWE PYTANIA KONTROLNE:
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {(
-                          QUICK_TEST_QUESTIONS[selectedDocDetail.category] || [
-                            'Jakie są najważniejsze wymagania techniczne i liczbowe zawarte w tym dokumencie?',
-                            'Wskaż procedury kontrolne oraz progi alarmowe opisane w tym dokumencie.',
-                          ]
-                        ).map((sample, i) => (
-                          <button
-                            key={i}
-                            type="button"
-                            onClick={() => setTestQuestion(sample)}
-                            className="win95-btn px-2 py-1 text-[11px] text-left"
+                  ) : (
+                    <form onSubmit={handleRunAgentTest} className="space-y-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#202020] mb-1">
+                            Wybierz testowanego agenta AI
+                          </label>
+                          <select
+                            value={testAgentId}
+                            onChange={(e) => setTestAgentId(e.target.value as AgentId)}
+                            className="win95-sunken w-full px-2 py-1.5 text-xs bg-white"
                           >
-                            {sample}
-                          </button>
-                        ))}
+                            {agents.map((ag) => {
+                              const assigned = selectedDocDetail.assignedAgents.includes(ag.id);
+                              return (
+                                <option key={ag.id} value={ag.id}>
+                                  {ag.code} · {ag.name} {assigned ? '★ (przypisany)' : ''}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#202020] mb-1">
+                            Tryb odpowiedzi i weryfikacji
+                          </label>
+                          <select
+                            value={testMode}
+                            onChange={(e) =>
+                              setTestMode(
+                                e.target.value as 'GEMINI_FILE_SEARCH' | 'LOCAL_EXCERPT_ONLY'
+                              )
+                            }
+                            className="win95-sunken w-full px-2 py-1.5 text-xs bg-white"
+                          >
+                            <option value="GEMINI_FILE_SEARCH">
+                              Gemini File Search API (zweryfikowane cytowania)
+                            </option>
+                            <option value="LOCAL_EXCERPT_ONLY">
+                              Indeks lokalny (fragmenty niepotwierdzone przez Gemini)
+                            </option>
+                          </select>
+                        </div>
                       </div>
-                    </div>
 
-                    <div>
-                      <label className="block text-[11px] font-bold text-[#202020] mb-1">
-                        Pytanie testowe do agenta na podstawie wybranego dokumentu
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={testQuestion}
-                        onChange={(e) => setTestQuestion(e.target.value)}
-                        placeholder={`Zadaj pytanie agentowi ${
-                          agentNameById.get(testAgentId)?.name || testAgentId
-                        } na bazie "${selectedDocDetail.title}"...`}
-                        className="win95-sunken w-full p-2 text-xs bg-white"
-                      />
-                    </div>
+                      {testMode === 'GEMINI_FILE_SEARCH' && !status?.geminiConfigured && (
+                        <div className="win95-sunken p-2 bg-[#FDF5E6] border border-[#D99B20] text-[11px] text-[#7A5200]">
+                          Klucz <code>GEMINI_API_KEY</code> nie jest ustawiony po stronie serwera. Wywołanie Gemini File Search zwróci błąd HTTP 503.
+                        </div>
+                      )}
 
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-[#525252] font-mono">
-                        Źródło: {selectedDocDetail.originalFileName}
-                      </span>
-                      <button
-                        type="submit"
-                        disabled={testingAgent}
-                        className="win95-btn-lime px-3.5 py-1.5 text-xs"
-                      >
-                        {testingAgent ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Bot className="w-3.5 h-3.5" />
-                        )}
-                        <span>
-                          {testingAgent ? 'Analiza dokumentu...' : 'Uruchom test wiedzy agenta'}
+                      <div>
+                        <div className="text-[10px] font-mono text-[#525252] mb-1">
+                          PRZYKŁADOWE PYTANIA KONTROLNE:
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(
+                            QUICK_TEST_QUESTIONS[selectedDocDetail.category] || [
+                              'Jakie są najważniejsze wymagania techniczne i liczbowe zawarte w tym dokumencie?',
+                              'Wskaż procedury kontrolne oraz progi alarmowe opisane w tym dokumencie.',
+                            ]
+                          ).map((sample, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => setTestQuestion(sample)}
+                              className="win95-btn px-2 py-1 text-[11px] text-left"
+                            >
+                              {sample}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-[#202020] mb-1">
+                          Pytanie testowe do agenta na podstawie wybranego dokumentu
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={testQuestion}
+                          onChange={(e) => setTestQuestion(e.target.value)}
+                          placeholder={`Zadaj pytanie agentowi ${
+                            agentNameById.get(testAgentId)?.name || testAgentId
+                          } na bazie "${selectedDocDetail.title}"...`}
+                          className="win95-sunken w-full p-2 text-xs bg-white"
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-[#525252] font-mono">
+                          Źródło: {selectedDocDetail.originalFileName}
                         </span>
-                      </button>
-                    </div>
-                  </form>
+                        <button
+                          type="submit"
+                          disabled={testingAgent || selectedDocDetail.ocrRequired}
+                          className="win95-btn-lime px-3.5 py-1.5 text-xs"
+                        >
+                          {testingAgent ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Bot className="w-3.5 h-3.5" />
+                          )}
+                          <span>
+                            {testingAgent ? 'Analiza i weryfikacja...' : 'Uruchom test wiedzy agenta'}
+                          </span>
+                        </button>
+                      </div>
+                    </form>
+                  )}
 
                   {testError && (
                     <div className="win95-sunken p-2.5 bg-[#FBEAEA] border border-[#C83B35] text-xs text-[#9E241F]">
@@ -1467,24 +2207,37 @@ export const KnowledgeCenterView: React.FC = () => {
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C0C0C0] pb-2">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="px-1.5 py-0.5 bg-[#1B365D] text-[#84CC16] font-mono text-[10px] font-bold rounded-[2px]">
-                            {testResult.agentName}
+                            {PL_AGENT_NAMES[testResult.agentId] || testResult.agentName}
                           </span>
-                          <span
-                            className={`px-1.5 py-0.5 font-mono text-[10px] font-bold border rounded-[2px] ${
-                              testResult.groundedByGemini
-                                ? 'bg-[#E6F4EA] text-[#16803C] border-[#16803C]'
-                                : 'bg-[#EBF3FA] text-[#235789] border-[#3478B8]'
-                            }`}
-                          >
+                          <CitationStatusBadge status={testResult.verificationStatus} />
+                          <span className="px-1.5 py-0.5 font-mono text-[10px] border rounded-[2px] bg-white text-[#202020] border-[#808080]">
                             {testResult.groundedByGemini
-                              ? `GEMINI FILE SEARCH (${testResult.modelUsed || 'gemini'})`
-                              : 'INDEKS LOKALNY (FRAGMENTY)'}
+                              ? `GEMINI (${testResult.modelUsed || 'gemini'})`
+                              : 'BEZ POTWIERDZENIA GEMINI'}
                           </span>
                         </div>
                         <span className="text-[10px] font-mono text-[#525252] tabular-nums">
                           Czas: {testResult.executionTimeMs} ms · {formatDateTime(testResult.timestamp)}
                         </span>
                       </div>
+
+                      {testResult.outdatedWarning && (
+                        <div className="win95-sunken p-2 bg-[#FDF5E6] border border-[#D99B20] text-xs text-[#7A5200]">
+                          {testResult.outdatedWarning}
+                        </div>
+                      )}
+
+                      {testResult.contradictionsDetected.length > 0 && (
+                        <div className="win95-sunken p-2 bg-[#FBEAEA] border border-[#C83B35] text-xs text-[#9E241F] space-y-1">
+                          <div className="font-bold flex items-center gap-1">
+                            <ShieldAlert className="w-3.5 h-3.5" />
+                            <span>Wykryto sprzeczności między dokumentami:</span>
+                          </div>
+                          {testResult.contradictionsDetected.map((c, idx) => (
+                            <div key={idx} className="text-[11px]">• {c}</div>
+                          ))}
+                        </div>
+                      )}
 
                       <div className="win95-sunken p-3 bg-white">
                         <div className="text-[10px] font-mono text-[#525252] mb-1">
@@ -1495,15 +2248,14 @@ export const KnowledgeCenterView: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Mandatory Source & Exact Fragment Location Citations */}
                       <div className="space-y-1.5">
                         <div className="text-[11px] font-bold text-[#1B365D]">
-                          ŹRÓDŁO DOKUMENTU I LOKALIZACJA WYKORZYSTANEGO FRAGMENTU ({testResult.citations.length})
+                          ŹRÓDŁO DOKUMENTU I LOKALIZACJA FRAGMENTU ({testResult.citations.length})
                         </div>
 
-                        {testResult.citations.length === 0 ? (
-                          <div className="win95-sunken p-2.5 bg-white text-xs text-[#525252]">
-                            Nie zidentyfikowano bezpośrednio dopasowanego fragmentu w tym zapytaniu.
+                        {testResult.citations.length === 0 || testResult.insufficientEvidence ? (
+                          <div className="win95-sunken p-2.5 bg-[#FBEAEA] border border-[#C83B35] text-xs text-[#9E241F]">
+                            BRAK ŹRÓDŁA — Brak wystarczających dowodów w dokumencie dla tego zapytania. Agent nie wygenerował zastępczego cytowania.
                           </div>
                         ) : (
                           <div className="space-y-1.5">
@@ -1514,6 +2266,7 @@ export const KnowledgeCenterView: React.FC = () => {
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                    <CitationStatusBadge status={cit.citationStatus} />
                                     <span className="font-bold text-[#202020]">
                                       {cit.documentTitle}
                                     </span>
@@ -1548,7 +2301,7 @@ export const KnowledgeCenterView: React.FC = () => {
                 </div>
               )}
 
-              {/* TAB 3: Metadata & Agent Assignment */}
+              {/* TAB 3: Metadata, Multi-Category, RBAC & Agent Assignment */}
               {inspectorTab === 'METADATA' && (
                 <form onSubmit={handleSaveMetadata} className="space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1558,6 +2311,7 @@ export const KnowledgeCenterView: React.FC = () => {
                       </label>
                       <input
                         type="text"
+                        disabled={!canWriteDocs}
                         value={editTitle}
                         onChange={(e) => setEditTitle(e.target.value)}
                         className="win95-sunken w-full px-2.5 py-1.5 text-xs bg-white"
@@ -1565,19 +2319,53 @@ export const KnowledgeCenterView: React.FC = () => {
                     </div>
                     <div>
                       <label className="block text-[11px] font-bold text-[#202020] mb-1">
-                        Kategoria
+                        Data ważności i status aktualności
                       </label>
-                      <select
-                        value={editCategory}
-                        onChange={(e) => setEditCategory(e.target.value)}
-                        className="win95-sunken w-full px-2 py-1.5 text-xs bg-white"
-                      >
-                        {availableCategories.map((cat) => (
-                          <option key={cat} value={cat}>
-                            {cat}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="date"
+                          disabled={!canWriteDocs}
+                          value={editValidUntil}
+                          onChange={(e) => setEditValidUntil(e.target.value)}
+                          className="win95-sunken flex-1 px-2 py-1 text-xs bg-white font-mono"
+                        />
+                        <label className="flex items-center gap-1 text-[11px] cursor-pointer whitespace-nowrap">
+                          <input
+                            type="checkbox"
+                            disabled={!canWriteDocs}
+                            checked={editIsOutdated}
+                            onChange={(e) => setEditIsOutdated(e.target.checked)}
+                          />
+                          <span>Nieaktualny</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#202020] mb-1">
+                      Kategorie dokumentu (wiele kategorii)
+                    </label>
+                    <div className="win95-sunken p-2 bg-white grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                      {availableCategories.map((cat) => {
+                        const checked = editCategories.includes(cat);
+                        return (
+                          <label key={cat} className="flex items-center gap-1 text-[11px] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              disabled={!canWriteDocs}
+                              checked={checked}
+                              onChange={() =>
+                                setEditCategories((prev) => {
+                                  const next = toggleItemInList(prev, cat);
+                                  return next.length > 0 ? next : [cat];
+                                })
+                              }
+                            />
+                            <span className="truncate">{cat}</span>
+                          </label>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -1588,6 +2376,7 @@ export const KnowledgeCenterView: React.FC = () => {
                     <div className="flex gap-1.5">
                       <input
                         type="text"
+                        disabled={!canWriteDocs}
                         value={editTagInput}
                         onChange={(e) => setEditTagInput(e.target.value)}
                         onKeyDown={(e) => {
@@ -1601,6 +2390,7 @@ export const KnowledgeCenterView: React.FC = () => {
                       />
                       <button
                         type="button"
+                        disabled={!canWriteDocs}
                         onClick={handleAddEditTag}
                         className="win95-btn px-2.5 py-1 text-xs"
                       >
@@ -1614,17 +2404,50 @@ export const KnowledgeCenterView: React.FC = () => {
                           className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#EBF3FA] border border-[#3478B8] text-[11px] font-mono text-[#1B365D] rounded-[2px]"
                         >
                           #{t}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setEditTags((prev) => prev.filter((item) => item !== t))
-                            }
-                            className="font-bold hover:text-[#C83B35]"
-                          >
-                            ×
-                          </button>
+                          {canWriteDocs && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditTags((prev) => prev.filter((item) => item !== t))
+                              }
+                              className="font-bold hover:text-[#C83B35]"
+                            >
+                              ×
+                            </button>
+                          )}
                         </span>
                       ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#202020] mb-1">
+                      Uprawnienia dostępu RBAC (tylko ADMINISTRATOR może modyfikować role)
+                    </label>
+                    <div className="win95-sunken p-2 bg-white grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                      {ALL_ROLES.map((r) => {
+                        const checked = editAllowedRoles.includes(r);
+                        return (
+                          <label
+                            key={r}
+                            className={`flex items-center gap-1.5 px-2 py-1 text-[11px] font-mono rounded-[2px] border ${
+                              checked
+                                ? 'bg-[#EBF3FA] border-[#3478B8] font-bold'
+                                : 'bg-[#F9F9F9] border-[#D0D0D0]'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              disabled={!canDeleteDocs || r === 'ADMIN'}
+                              checked={checked}
+                              onChange={() =>
+                                setEditAllowedRoles((prev) => toggleItemInList(prev, r))
+                              }
+                            />
+                            <span>{PL_ROLE_LABELS[r]}</span>
+                          </label>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -1646,9 +2469,10 @@ export const KnowledgeCenterView: React.FC = () => {
                           >
                             <input
                               type="checkbox"
+                              disabled={!canWriteDocs}
                               checked={checked}
                               onChange={() =>
-                                setEditAgents((prev) => toggleAgentInList(prev, ag.id))
+                                setEditAgents((prev) => toggleItemInList(prev, ag.id))
                               }
                               className="mt-0.5"
                             />
@@ -1666,21 +2490,66 @@ export const KnowledgeCenterView: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex justify-end pt-1">
-                    <button
-                      type="submit"
-                      disabled={savingMeta}
-                      className="win95-btn-primary px-3.5 py-1.5 text-xs"
-                    >
-                      {savingMeta ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                      )}
-                      <span>{savingMeta ? 'Zapisywanie...' : 'Zapisz zmiany metadanych'}</span>
-                    </button>
-                  </div>
+                  {canWriteDocs && (
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="submit"
+                        disabled={savingMeta}
+                        className="win95-btn-primary px-3.5 py-1.5 text-xs"
+                      >
+                        {savingMeta ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                        )}
+                        <span>{savingMeta ? 'Zapisywanie...' : 'Zapisz zmiany metadanych'}</span>
+                      </button>
+                    </div>
+                  )}
                 </form>
+              )}
+
+              {/* TAB 4: Version History & Registry Sync Status */}
+              {inspectorTab === 'VERSIONS' && (
+                <div className="space-y-2.5">
+                  <div className="win95-sunken p-2.5 bg-[#F6F9FC] text-xs flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      Status rejestru Airtable:{' '}
+                      <strong>
+                        {selectedDocDetail.airtableSyncStatus === 'DEFERRED_DEMO'
+                          ? 'ODROCZONY (DEMO)'
+                          : selectedDocDetail.airtableSyncStatus === 'PENDING_MIGRATION'
+                            ? 'OCZEKUJE NA MIGRACJĘ'
+                            : 'GOTOWY DO SYNCHRONIZACJI'}
+                      </strong>
+                    </span>
+                    <span className="font-mono text-[11px] text-[#525252]">
+                      Wgrał: {selectedDocDetail.uploadedBy}
+                    </span>
+                  </div>
+
+                  <div className="win95-sunken bg-white divide-y divide-[#EAEAEA] max-h-80 overflow-y-auto">
+                    {(selectedDocDetail.versionHistory || []).map((ver) => (
+                      <div key={ver.version} className="p-2.5 text-xs space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="px-1.5 py-0.5 bg-[#1B365D] text-[#84CC16] font-mono text-[10px] font-bold rounded-[2px]">
+                              v{ver.version}
+                            </span>
+                            <IndexStatusBadge status={ver.indexStatus} />
+                            <span className="font-mono text-[11px] text-[#525252]">
+                              {ver.updatedBy}
+                            </span>
+                          </div>
+                          <span className="font-mono text-[10px] text-[#525252]">
+                            {formatDateTime(ver.updatedAt)} · {ver.pageCount} str. / {ver.chunkCount} fragm.
+                          </span>
+                        </div>
+                        <div className="text-[#202020]">{ver.changeNote}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
           )}

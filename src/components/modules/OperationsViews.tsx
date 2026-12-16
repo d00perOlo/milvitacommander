@@ -3,6 +3,12 @@ import { Briefcase, Play, ShieldCheck, ShoppingBag, TrendingUp, Truck } from 'lu
 import { useCommander } from '../../context/CommanderContext';
 import { DataQualityBadge, DemoModeNotice } from '../common/StatusBadges';
 import { Win95Window } from '../common/Win95Window';
+import {
+  PL_COMPLIANCE_STATUS_LABELS,
+  PL_FULFILLMENT_STATUS_LABELS,
+  PL_SUPPLIER_STATUS_LABELS,
+  PL_TENDER_STATUS_LABELS,
+} from '../../utils/labelsPl';
 
 export const SuppliersView: React.FC = () => {
   const { suppliers, supplierOffers, executeCommand } = useCommander();
@@ -14,7 +20,7 @@ export const SuppliersView: React.FC = () => {
 
   return (
     <div className="space-y-3">
-      <DemoModeNotice contextLabel="SUPPLIERS — BAZA DOSTAWCÓW, OFERTY CENOWE I HISTORIA ZAKUPOWA" />
+      <DemoModeNotice contextLabel="DOSTAWCY — BAZA DOSTAWCÓW, OFERTY CENOWE I HISTORIA ZAKUPOWA" />
 
       <Win95Window
         title="REJESTR DOSTAWCÓW MILVITA"
@@ -27,9 +33,9 @@ export const SuppliersView: React.FC = () => {
               className="win95-sunken px-2 py-0.5 text-[11px] text-[#202020]"
             >
               <option value="ALL">Wszyscy</option>
-              <option value="PREFERRED">PREFERRED</option>
-              <option value="ACTIVE">ACTIVE</option>
-              <option value="UNDER_REVIEW">UNDER_REVIEW</option>
+              <option value="PREFERRED">{PL_SUPPLIER_STATUS_LABELS.PREFERRED}</option>
+              <option value="ACTIVE">{PL_SUPPLIER_STATUS_LABELS.ACTIVE}</option>
+              <option value="UNDER_REVIEW">{PL_SUPPLIER_STATUS_LABELS.UNDER_REVIEW}</option>
             </select>
             <button
               onClick={() => executeCommand('Sprawdź aktualne ceny dostawców i oferty zakupowe.')}
@@ -66,7 +72,7 @@ export const SuppliersView: React.FC = () => {
                           : 'text-[#16803C]'
                       }
                     >
-                      {s.cooperationStatus}
+                      {PL_SUPPLIER_STATUS_LABELS[s.cooperationStatus]}
                     </span>
                   </td>
                   <td className="py-2 px-2.5 text-right font-mono tabular-nums">
@@ -92,7 +98,7 @@ export const SuppliersView: React.FC = () => {
                 <th className="py-2 px-2.5 text-right">Cena poprz.</th>
                 <th className="py-2 px-2.5 text-right">Cena aktualna</th>
                 <th className="py-2 px-2.5 text-right">Zmiana</th>
-                <th className="py-2 px-2.5 text-right">Lead Time</th>
+                <th className="py-2 px-2.5 text-right">Czas dostawy</th>
                 <th className="py-2 px-2.5">Status</th>
               </tr>
             </thead>
@@ -145,7 +151,7 @@ export const ComplianceView: React.FC = () => {
 
   return (
     <div className="space-y-3">
-      <DemoModeNotice contextLabel="COMPLIANCE — REJESTR DOKUMENTACJI HACCP, ISO, AQAP I BRAKÓW" />
+      <DemoModeNotice contextLabel="ZGODNOŚĆ — REJESTR DOKUMENTACJI HACCP, ISO, AQAP I BRAKÓW" />
 
       <Win95Window
         title="REJESTR DOKUMENTACJI ZGODNOŚCI I CERTYFIKATÓW"
@@ -158,7 +164,7 @@ export const ComplianceView: React.FC = () => {
             className="win95-btn-lime px-2.5 py-0.5 text-[11px]"
           >
             <Play className="w-3 h-3" />
-            <span>Uruchom audyt Compliance</span>
+            <span>Uruchom audyt zgodności</span>
           </button>
         }
       >
@@ -202,7 +208,7 @@ export const ComplianceView: React.FC = () => {
                           : 'text-[#C83B35]'
                       }
                     >
-                      {d.status}
+                      {PL_COMPLIANCE_STATUS_LABELS[d.status]}
                     </span>
                   </td>
                   <td className="py-2 px-2.5">
@@ -223,7 +229,7 @@ export const MarketIntelView: React.FC = () => {
 
   return (
     <div className="space-y-3">
-      <DemoModeNotice contextLabel="MARKET INTELLIGENCE — BENCHMARK KONKURENCJI I TRENDY RYNKOWE" />
+      <DemoModeNotice contextLabel="ANALIZA RYNKU — BENCHMARK KONKURENCJI I TRENDY RYNKOWE" />
 
       <Win95Window
         title="ANALIZA RYNKU I KONKURENCJI"
@@ -236,7 +242,7 @@ export const MarketIntelView: React.FC = () => {
             className="win95-btn-lime px-2.5 py-0.5 text-[11px]"
           >
             <Play className="w-3 h-3" />
-            <span>Analiza Market Agent</span>
+            <span>Analiza Agenta Rynku</span>
           </button>
         }
       >
@@ -283,7 +289,7 @@ export const SalesView: React.FC = () => {
 
   return (
     <div className="space-y-3">
-      <DemoModeNotice contextLabel="SALES — ZAMÓWIENIA SHOPIFY D2C ORAZ KANAŁ B2B (DEMO)" />
+      <DemoModeNotice contextLabel="SPRZEDAŻ — ZAMÓWIENIA SHOPIFY D2C ORAZ KANAŁ B2B (DEMO)" />
 
       <Win95Window
         title="SPRZEDAŻ SHOPIFY & B2B"
@@ -296,7 +302,7 @@ export const SalesView: React.FC = () => {
             className="win95-btn-lime px-2.5 py-0.5 text-[11px]"
           >
             <Play className="w-3 h-3" />
-            <span>Analiza Sales Agent</span>
+            <span>Analiza Agenta Sprzedaży</span>
           </button>
         }
       >
@@ -355,7 +361,7 @@ export const SalesView: React.FC = () => {
                     {r.grossMarginPln.toFixed(2)} PLN
                   </td>
                   <td className="py-2 px-2.5 font-mono text-[11px] font-bold">
-                    {r.fulfillmentStatus}
+                    {PL_FULFILLMENT_STATUS_LABELS[r.fulfillmentStatus]}
                   </td>
                 </tr>
               ))}
@@ -376,11 +382,11 @@ export const ProcurementMonView: React.FC = () => {
       title: `Wniosek o zgodę na złożenie oferty PZP: ${ref}`,
       targetRecord: `${ref} — ${title}`,
       proposedChange: 'Przekazanie kompletnej oferty przetargowej do podpisu kwalifikowanego Zarządu',
-      currentValue: 'Projekt weryfikowany przez PZP / MON AGENT',
+      currentValue: 'Projekt weryfikowany przez AGENTA PZP / MON',
       newValue: 'Gotowe do złożenia po weryfikacji braków formalnych',
       proposedByAgent: 'PZP_MON_AGENT',
       executionId: 'PZP-UI',
-      rationale: 'Przekazanie wniosku przetargowego do obowiązkowej kontroli w Approval Center.',
+      rationale: 'Przekazanie wniosku przetargowego do obowiązkowej kontroli w Centrum Akceptacji.',
       sourceData: [`SWZ ${ref} (DEMO)`],
       consequences: 'Złożenie wiążącej oferty PZP po akceptacji Zarządu.',
     });
@@ -389,7 +395,7 @@ export const ProcurementMonView: React.FC = () => {
 
   return (
     <div className="space-y-3">
-      <DemoModeNotice contextLabel="PROCUREMENT / MON — POSTĘPOWANIA PZP, SWZ I ZGODNOŚĆ Z NORMAMI" />
+      <DemoModeNotice contextLabel="ZAMÓWIENIA MON — POSTĘPOWANIA PZP, SWZ I ZGODNOŚĆ Z NORMAMI" />
 
       <Win95Window
         title="POSTĘPOWANIA PRZETARGOWE MON / PZP"
@@ -425,7 +431,7 @@ export const ProcurementMonView: React.FC = () => {
                       : 'bg-[#FDF5E6] text-[#946300] border-[#D99B20]'
                   }`}
                 >
-                  {t.readinessStatus}
+                  {PL_TENDER_STATUS_LABELS[t.readinessStatus]}
                 </span>
               </div>
 
@@ -464,7 +470,7 @@ export const ProcurementMonView: React.FC = () => {
                   onClick={() => handleQueueTenderApproval(t.referenceNumber, t.title)}
                   className="win95-btn-primary px-3 py-1 text-xs"
                 >
-                  Przekaż do Approval Center
+                  Przekaż do Centrum Akceptacji
                 </button>
               </div>
             </article>

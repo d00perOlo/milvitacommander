@@ -11,8 +11,14 @@ import {
   INITIAL_SUPPLIERS,
   INITIAL_TENDERS,
 } from '../data/mockData';
-import { WorkflowScenario } from '../data/scenarios';
+import { WorkflowScenario, type ScenarioStepTemplate } from '../data/scenarios';
 import { apiGateway } from '../services/apiGateway';
+import {
+  getKnowledgeAuthToken,
+  getKnowledgeCurrentUser,
+  queryKnowledgeForOrchestrator,
+  subscribeKnowledgeSession,
+} from '../services/knowledgeApi';
 import { storageService } from '../services/storageService';
 import {
   AgentId,
@@ -22,12 +28,16 @@ import {
   ComplianceDocument,
   ConnectionState,
   ExecutionEvent,
+  ExecutionEventType,
   ExecutionRecord,
   ExecutionStatus,
+  KnowledgeCitation,
+  KnowledgeUserPublic,
   MarketInsight,
   MilvitaProduct,
   ModuleId,
   OperationalTask,
+  OrchestratorKnowledgeQueryResult,
   OrchestratorLogEntry,
   PipelineStageId,
   ProcurementTender,
@@ -37,6 +47,20 @@ import {
   SupplierRecord,
   SystemConnections,
 } from '../types/milvita';
+import {
+  PL_AGENT_NAMES,
+  PL_CITATION_STATUS_LABELS,
+  PL_CONNECTION_LABELS,
+} from '../utils/labelsPl';
+
+interface RuntimeScenarioStep extends Omit<ScenarioStepTemplate, 'type'> {
+  type: ExecutionEventType;
+  citations?: KnowledgeCitation[];
+}
+
+interface RuntimeWorkflowScenario extends Omit<WorkflowScenario, 'steps'> {
+  steps: RuntimeScenarioStep[];
+}
 
 interface ActiveExecutionState {
   executionId: string | null;
@@ -96,6 +120,7 @@ interface CommanderContextValue {
   notifications: AppNotification[];
   markAllNotificationsRead: () => void;
   resetDemoWorkspace: () => void;
+  knowledgeUser: KnowledgeUserPublic | null;
 }
 
 const EMPTY_ACTIVE_EXECUTION: ActiveExecutionState = {
@@ -164,6 +189,13 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [marketInsights] = useState<MarketInsight[]>(INITIAL_MARKET_INSIGHTS);
   const [salesRecords] = useState<ShopifySalesRecord[]>(INITIAL_SALES);
   const [tenders] = useState<ProcurementTender[]>(INITIAL_TENDERS);
+  const [knowledgeUser, setKnowledgeUser] = useState<KnowledgeUserPublic | null>(() =>
+    getKnowledgeCurrentUser()
+  );
+
+  useEffect(() => {
+    return subscribeKnowledgeSession((user) => setKnowledgeUser(user));
+  }, []);
 
   // Refs for step runner control (pause / abort / speed)
   const runnerRef = useRef<{
@@ -171,7 +203,7 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     aborted: boolean;
     paused: boolean;
     prePauseStatus: 'RUNNING' | 'VALIDATING';
-    scenario: WorkflowScenario | null;
+    scenario: RuntimeWorkflowScenario | null;
     stepIndex: number;
     executionId: string | null;
     startedAtIso: string;
@@ -179,6 +211,8 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     logs: OrchestratorLogEntry[];
     timeline: ExecutionEvent[];
     completedAgents: Set<AgentId>;
+    knowledgeResult: OrchestratorKnowledgeQueryResult | null;
+    knowledgeAuthSkipped: boolean;
   }>({
     timer: null,
     aborted: false,
@@ -192,6 +226,8 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     logs: [],
     timeline: [],
     completedAgents: new Set<AgentId>(),
+    knowledgeResult: null,
+    knowledgeAuthSkipped: false,
   });
 
   const speedRef = useRef<1 | 2>(executionSpeed);
@@ -249,13 +285,15 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const finalizeScenario = useCallback(
     (
-      scenario: WorkflowScenario,
+      scenario: RuntimeWorkflowScenario,
       executionId: string,
       startedAtIso: string,
       startedAtMs: number,
       logs: OrchestratorLogEntry[],
       timeline: ExecutionEvent[],
-      failed: boolean
+      failed: boolean,
+      knowledgeResult: OrchestratorKnowledgeQueryResult | null,
+      knowledgeAuthSkipped: boolean
     ) => {
       const completedAt = formatDateTime();
       const durationSec = Math.max(1, Math.round((Date.now() - startedAtMs) / 1000));
@@ -265,6 +303,80 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       if (!failed) {
         newReportId = nextUniqueCode('REP');
+
+        const allCitations: KnowledgeCitation[] = [];
+        const kcDataSources: string[] = [];
+        const extraFindings = [...scenario.findings];
+        const extraConclusions = [...scenario.conclusions];
+        let effectiveVerification = scenario.verificationStatus;
+        let knowledgeVerificationSummary = '';
+
+        if (knowledgeAuthSkipped) {
+          knowledgeVerificationSummary =
+            'Pominięto zapytanie do Centrum Wiedzy — brak aktywnej sesji RBAC (raport bazuje na scenariuszu DEMO).';
+        } else if (knowledgeResult) {
+          for (const bundle of knowledgeResult.bundles) {
+            for (const cit of bundle.citations) {
+              if (
+                !allCitations.some(
+                  (c) =>
+                    c.documentId === cit.documentId &&
+                    c.pageNumber === cit.pageNumber &&
+                    c.excerpt === cit.excerpt
+                )
+              ) {
+                allCitations.push(cit);
+              }
+            }
+            for (const docTitle of bundle.searchedDocuments) {
+              const label = `Centrum Wiedzy: ${docTitle}`;
+              if (!kcDataSources.includes(label)) {
+                kcDataSources.push(label);
+              }
+            }
+          }
+
+          if (knowledgeResult.contradictionsDetected.length > 0) {
+            effectiveVerification = 'CONFLICT_DETECTED';
+            extraFindings.push({
+              id: `kc-conflict-${Date.now()}`,
+              title: 'AUDYTOR: Sprzeczność między dokumentami w Centrum Wiedzy',
+              value: knowledgeResult.contradictionsDetected[0],
+              quality: 'CONFLICT',
+              source: 'Centrum Wiedzy / AGENT AUDYTOR',
+            });
+            extraConclusions.push(
+              `AGENT AUDYTOR wykrył sprzeczność w dokumentacji Centrum Wiedzy: ${knowledgeResult.contradictionsDetected[0]}`
+            );
+          }
+
+          if (knowledgeResult.outdatedWarnings.length > 0) {
+            if (effectiveVerification === 'VERIFIED') {
+              effectiveVerification = 'PARTIAL_VERIFIED';
+            }
+            extraFindings.push({
+              id: `kc-outdated-${Date.now()}`,
+              title: 'AUDYTOR: Przeterminowany dokument w bazie wiedzy',
+              value: knowledgeResult.outdatedWarnings[0],
+              quality: 'INFERRED',
+              source: 'Centrum Wiedzy / AGENT AUDYTOR',
+              note: 'Wymagana aktualizacja dokumentu przed ostatecznym zatwierdzeniem.',
+            });
+          }
+
+          if (knowledgeResult.ocrBlockedDocuments.length > 0) {
+            extraConclusions.push(
+              `Dokumenty wymagające OCR zostały pominięte w analizie: ${knowledgeResult.ocrBlockedDocuments.join(', ')}.`
+            );
+          }
+
+          knowledgeVerificationSummary =
+            `Centrum Wiedzy: ${allCitations.length} cytowań ` +
+            `(potwierdzone: ${knowledgeResult.totalVerifiedCitations}, ` +
+            `niepotwierdzone: ${knowledgeResult.totalUnverifiedCitations}, ` +
+            `agenci bez źródła: ${knowledgeResult.totalNoSourceAgents}).`;
+        }
+
         const newReport: ReportDocument = {
           id: newReportId,
           title: scenario.reportTitle,
@@ -273,11 +385,13 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           executionId,
           agents: scenario.agents,
           summary: scenario.reportSummary,
-          findings: scenario.findings,
-          conclusions: scenario.conclusions,
+          findings: extraFindings,
+          conclusions: extraConclusions,
           recommendations: scenario.recommendations,
-          dataSources: scenario.dataSources,
-          verificationStatus: scenario.verificationStatus,
+          dataSources: [...kcDataSources, ...scenario.dataSources],
+          verificationStatus: effectiveVerification,
+          knowledgeCitations: allCitations,
+          knowledgeVerificationSummary,
           isDemo: true,
         };
         setReports((prev) => [newReport, ...prev]);
@@ -400,6 +514,7 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         detail: step.detail,
         progress: step.progress,
         partialResult: step.partialResult,
+        citations: step.citations,
       };
 
       state.timeline = [...state.timeline, event];
@@ -422,12 +537,14 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             else if (
               step.type === 'AGENT_STARTED' ||
               step.type === 'AGENT_LOG' ||
-              step.type === 'AGENT_PROGRESS'
+              step.type === 'AGENT_PROGRESS' ||
+              step.type === 'KNOWLEDGE_CONTEXT_ATTACHED'
             ) {
               nextStatus = 'WORKING';
             } else if (
               step.type === 'AGENT_RESULT_RETURNED' ||
-              step.type === 'ORCHESTRATOR_VALIDATING'
+              step.type === 'ORCHESTRATOR_VALIDATING' ||
+              step.type === 'KNOWLEDGE_SOURCE_RETURNED'
             ) {
               nextStatus = 'COMPLETED';
             } else if (step.type === 'TASK_FAILED') {
@@ -445,6 +562,11 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
             const isCompleted = nextStatus === 'COMPLETED';
             const shouldIncrement = isCompleted && !alreadyCounted;
+            const mergedCitations =
+              step.citations && step.citations.length > 0
+                ? step.citations
+                : ag.knowledgeCitations;
+
             return {
               ...ag,
               status: nextStatus,
@@ -474,10 +596,14 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                     ...ag.communications.slice(0, 9),
                   ]
                 : ag.communications,
+              knowledgeCitations: mergedCitations,
               completedTasksCount: shouldIncrement
                 ? ag.completedTasksCount + 1
                 : ag.completedTasksCount,
-              lastResult: isCompleted ? step.message : ag.lastResult,
+              lastResult:
+                step.type === 'AGENT_RESULT_RETURNED'
+                  ? step.message
+                  : ag.lastResult,
             };
           })
         );
@@ -520,7 +646,9 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           state.startedAtMs,
           state.logs,
           state.timeline,
-          false
+          false,
+          state.knowledgeResult,
+          state.knowledgeAuthSkipped
         );
       } else if (step.type === 'TASK_FAILED') {
         finalizeScenario(
@@ -530,7 +658,9 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           state.startedAtMs,
           state.logs,
           state.timeline,
-          true
+          true,
+          state.knowledgeResult,
+          state.knowledgeAuthSkipped
         );
       } else {
         runNextStep();
@@ -551,14 +681,14 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ) {
         const failedAdapter =
           connections.system === 'OFFLINE' || connections.system === 'ERROR'
-            ? `System (${connections.system})`
-            : `API Gateway (${connections.apiGateway})`;
+            ? `System (${PL_CONNECTION_LABELS[connections.system]})`
+            : `Brama API (${PL_CONNECTION_LABELS[connections.apiGateway]})`;
         setActiveModule('COMMAND_CENTER');
         setActiveExecution({
           ...EMPTY_ACTIVE_EXECUTION,
           command: trimmed,
           status: 'FAILED',
-          errorMessage: `Brak gotowości adaptera ${failedAdapter}. Przełącz status na DEMO lub ONLINE w module SETTINGS.`,
+          errorMessage: `Brak gotowości adaptera ${failedAdapter}. Przełącz status na DEMO lub AKTYWNE w module USTAWIENIA.`,
         });
         return;
       }
@@ -572,12 +702,213 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const startedAtMs = Date.now();
       const clock = formatClockTime();
 
+      // Etap 5: Query Knowledge Center for Orchestrator & Agents if user has active RBAC session
+      let knowledgeResult: OrchestratorKnowledgeQueryResult | null = null;
+      let knowledgeAuthSkipped = false;
+      let knowledgeFetchError: string | null = null;
+
+      if (getKnowledgeAuthToken()) {
+        try {
+          knowledgeResult = await queryKnowledgeForOrchestrator({
+            command: trimmed,
+            agentIds: dispatch.scenario.agents,
+          });
+        } catch (err) {
+          knowledgeFetchError =
+            err instanceof Error ? err.message : 'Błąd zapytania do Centrum Wiedzy.';
+        }
+      } else {
+        knowledgeAuthSkipped = true;
+      }
+
+      // Build runtime step sequence interleaving KNOWLEDGE_* events cleanly into the scenario
+      const bundleByAgent = new Map(
+        (knowledgeResult?.bundles || []).map((b) => [b.agentId, b])
+      );
+      const enrichedSteps: RuntimeScenarioStep[] = [];
+
+      for (const baseStep of dispatch.scenario.steps) {
+        enrichedSteps.push({ ...baseStep });
+
+        if (baseStep.type === 'TASK_DECOMPOSED') {
+          const agentNamesPl = dispatch.scenario.agents
+            .map((id) => PL_AGENT_NAMES[id] ?? id)
+            .join(', ');
+          enrichedSteps.push({
+            delayMs: 260,
+            type: 'KNOWLEDGE_SEARCH_STARTED',
+            stage: 'TASK_DECOMPOSITION',
+            source: 'ORCHESTRATOR',
+            target: 'KNOWLEDGE_CENTER',
+            message: `ORKIESTRATOR wyszukuje dokumenty źródłowe w Centrum Wiedzy dla ${dispatch.scenario.agents.length} agentów...`,
+            orchestratorLog: {
+              level: 'INFO',
+              message: `Rozpoczęto wyszukiwanie w Centrum Wiedzy dla agentów: ${agentNamesPl}.`,
+            },
+          });
+
+          if (knowledgeAuthSkipped) {
+            enrichedSteps.push({
+              delayMs: 240,
+              type: 'KNOWLEDGE_VERIFICATION_FAILED',
+              stage: 'DATA_COLLECTION',
+              source: 'KNOWLEDGE_CENTER',
+              target: 'ORCHESTRATOR',
+              message:
+                'Brak aktywnej sesji RBAC w Centrum Wiedzy — kontynuacja na danych operacyjnych DEMO (zaloguj się w Centrum Wiedzy, aby dołączyć źródła).',
+              orchestratorLog: {
+                level: 'WARN',
+                message: 'Pominięto Centrum Wiedzy: użytkownik niezalogowany.',
+              },
+            });
+          } else if (knowledgeFetchError) {
+            enrichedSteps.push({
+              delayMs: 240,
+              type: 'KNOWLEDGE_VERIFICATION_FAILED',
+              stage: 'DATA_COLLECTION',
+              source: 'KNOWLEDGE_CENTER',
+              target: 'ORCHESTRATOR',
+              message: `Błąd pobierania wiedzy z Centrum Wiedzy: ${knowledgeFetchError}`,
+              orchestratorLog: {
+                level: 'WARN',
+                message: `Błąd Centrum Wiedzy: ${knowledgeFetchError}`,
+              },
+            });
+          } else if (knowledgeResult) {
+            if (knowledgeResult.totalHits > 0) {
+              enrichedSteps.push({
+                delayMs: 260,
+                type: 'KNOWLEDGE_RESULTS_FOUND',
+                stage: 'DATA_COLLECTION',
+                source: 'KNOWLEDGE_CENTER',
+                target: 'ORCHESTRATOR',
+                message: `Znaleziono ${knowledgeResult.totalHits} dopasowań w Centrum Wiedzy (potwierdzone cyt.: ${knowledgeResult.totalVerifiedCitations}, niepotwierdzone: ${knowledgeResult.totalUnverifiedCitations}).`,
+                orchestratorLog: {
+                  level: 'INFO',
+                  message: `Znaleziono źródła wiedzy: ${knowledgeResult.totalHits} dopasowań w dokumentach przypisanych agentów.`,
+                },
+              });
+            } else {
+              enrichedSteps.push({
+                delayMs: 240,
+                type: 'KNOWLEDGE_VERIFICATION_FAILED',
+                stage: 'DATA_COLLECTION',
+                source: 'KNOWLEDGE_CENTER',
+                target: 'ORCHESTRATOR',
+                message:
+                  'BRAK ŹRÓDŁA w Centrum Wiedzy dla tego polecenia — agenci pracują na danych operacyjnych DEMO.',
+                orchestratorLog: {
+                  level: 'WARN',
+                  message: 'Centrum Wiedzy zwróciło status: BRAK ŹRÓDŁA.',
+                },
+              });
+            }
+          }
+        }
+
+        if (baseStep.type === 'AGENT_DISPATCHED' && baseStep.agentId) {
+          const bundle = bundleByAgent.get(baseStep.agentId);
+          if (bundle && bundle.citations.length > 0) {
+            const firstCit = bundle.citations[0];
+            const agentLabel = PL_AGENT_NAMES[baseStep.agentId] ?? bundle.agentName;
+            const statusLabel =
+              PL_CITATION_STATUS_LABELS[bundle.verificationStatus] ?? bundle.verificationStatus;
+            const firstCitStatusLabel =
+              PL_CITATION_STATUS_LABELS[firstCit.citationStatus] ?? firstCit.citationStatus;
+            enrichedSteps.push({
+              delayMs: 220,
+              type: 'KNOWLEDGE_CONTEXT_ATTACHED',
+              stage: baseStep.stage,
+              source: 'KNOWLEDGE_CENTER',
+              target: baseStep.agentId,
+              agentId: baseStep.agentId,
+              citations: bundle.citations,
+              message: `Przekazano ${bundle.citations.length} źródeł do ${agentLabel}: "${firstCit.documentTitle}" (str. ${firstCit.pageNumber}) [${statusLabel}].`,
+              orchestratorLog: {
+                level: 'DISPATCH',
+                message: `Dołączono kontekst wiedzy do ${agentLabel}: ${bundle.citations.length} źródeł.`,
+              },
+              agentOperation: `Analiza źródła: ${firstCit.documentTitle} (str. ${firstCit.pageNumber})`,
+              agentLog: `Dołączono ${bundle.citations.length} cytowań z Centrum Wiedzy (${statusLabel}).`,
+              agentComm: {
+                direction: 'INBOUND',
+                peer: 'KNOWLEDGE_CENTER',
+                message: `Załączono źródło "${firstCit.documentTitle}" str. ${firstCit.pageNumber} (${firstCitStatusLabel}).`,
+              },
+            });
+          }
+        }
+
+        if (baseStep.type === 'AGENT_RESULT_RETURNED' && baseStep.agentId) {
+          const bundle = bundleByAgent.get(baseStep.agentId);
+          if (bundle && bundle.citations.length > 0) {
+            const agentLabel = PL_AGENT_NAMES[baseStep.agentId] ?? bundle.agentName;
+            enrichedSteps.push({
+              delayMs: 220,
+              type: 'KNOWLEDGE_SOURCE_RETURNED',
+              stage: baseStep.stage,
+              source: baseStep.agentId,
+              target: 'ORCHESTRATOR',
+              agentId: baseStep.agentId,
+              citations: bundle.citations,
+              message: `${agentLabel} zwrócił ${bundle.citations.length} cytowań źródłowych (${bundle.citations
+                .map((c) => `${c.originalFileName} str. ${c.pageNumber}`)
+                .join(', ')}).`,
+              orchestratorLog: {
+                level: 'INFO',
+                message: `${agentLabel} zwrócił ${bundle.citations.length} cytowań źródłowych.`,
+              },
+              agentLog: `Zwrócono ${bundle.citations.length} cytowań do Orkiestratora.`,
+            });
+          }
+        }
+
+        if (baseStep.type === 'ORCHESTRATOR_VALIDATING' && knowledgeResult) {
+          const hasAuditIssues =
+            knowledgeResult.contradictionsDetected.length > 0 ||
+            knowledgeResult.outdatedWarnings.length > 0 ||
+            knowledgeResult.ocrBlockedDocuments.length > 0;
+          if (hasAuditIssues) {
+            const issueSummary = [
+              ...knowledgeResult.contradictionsDetected,
+              ...knowledgeResult.outdatedWarnings,
+              ...(knowledgeResult.ocrBlockedDocuments.length > 0
+                ? [`Pominięto skany wymagające OCR: ${knowledgeResult.ocrBlockedDocuments.join(', ')}`]
+                : []),
+            ].join(' | ');
+
+            enrichedSteps.push({
+              delayMs: 260,
+              type: 'KNOWLEDGE_VERIFICATION_FAILED',
+              stage: 'ORCHESTRATOR_VALIDATION',
+              source: 'AUDITOR_AGENT',
+              target: 'ORCHESTRATOR',
+              agentId: 'AUDITOR_AGENT',
+              message: `AGENT AUDYTOR zgłosił ostrzeżenia weryfikacji wiedzy: ${issueSummary}`,
+              orchestratorLog: {
+                level: 'WARN',
+                message: `KONTROLA WIEDZY AUDYTORA: ${issueSummary}`,
+              },
+              partialResult: {
+                label: 'Audyt Centrum Wiedzy',
+                value: 'WYKRYTO OSTRZEŻENIA',
+                quality: 'CONFLICT',
+              },
+            });
+          }
+        }
+      }
+
+      const runtimeScenario: RuntimeWorkflowScenario = {
+        ...dispatch.scenario,
+        steps: enrichedSteps,
+      };
+
       setRecentCommands((prev) => [trimmed, ...prev.filter((c) => c !== trimmed)].slice(0, 8));
 
-      // Reset all agents before starting new workflow; clear transient results for dispatched agents
       setAgents((prev) =>
         prev.map((ag) => {
-          const isAssigned = dispatch.scenario.agents.includes(ag.id);
+          const isAssigned = runtimeScenario.agents.includes(ag.id);
           return {
             ...ag,
             status: 'IDLE',
@@ -586,6 +917,7 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             receivedInstruction: isAssigned ? null : ag.receivedInstruction,
             activeOperations: [],
             intermediateResults: isAssigned ? [] : ag.intermediateResults,
+            knowledgeCitations: isAssigned ? [] : ag.knowledgeCitations,
             liveLogs: isAssigned
               ? [...ag.liveLogs.slice(-14), `[${clock}] --- START ${dispatch.executionId} ---`]
               : ag.liveLogs,
@@ -598,7 +930,7 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         aborted: false,
         paused: false,
         prePauseStatus: 'RUNNING',
-        scenario: dispatch.scenario,
+        scenario: runtimeScenario,
         stepIndex: 0,
         executionId: dispatch.executionId,
         startedAtIso,
@@ -606,15 +938,17 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         logs: [],
         timeline: [],
         completedAgents: new Set<AgentId>(),
+        knowledgeResult,
+        knowledgeAuthSkipped,
       };
 
       setActiveExecution({
         executionId: dispatch.executionId,
         command: trimmed,
-        intent: dispatch.scenario.intent,
+        intent: runtimeScenario.intent,
         status: 'RUNNING',
         currentStage: 'USER_COMMAND',
-        assignedAgents: dispatch.scenario.agents,
+        assignedAgents: runtimeScenario.agents,
         orchestratorLogs: [],
         timeline: [],
         finalReportId: null,
@@ -664,7 +998,7 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     const abortedLogs: OrchestratorLogEntry[] = [
       ...state.logs,
-      { timestamp: clock, level: 'ERROR', message: 'Execution aborted by operator.' },
+      { timestamp: clock, level: 'ERROR', message: 'Wykonanie przerwane przez operatora.' },
     ];
 
     if (state.executionId && state.scenario) {
@@ -726,7 +1060,7 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       pushNotification({
         level: decision === 'APPROVED' ? 'SUCCESS' : 'WARN',
         title: `${id}: ${decision === 'APPROVED' ? 'ZATWIERDZONO' : 'ODRZUCONO'}`,
-        message: 'Decyzja zapisana w rejestrze Approval Center (DEMO).',
+        message: 'Decyzja zapisana w rejestrze Centrum Akceptacji (DEMO).',
         targetModule: 'APPROVAL_CENTER',
       });
     },
@@ -880,6 +1214,7 @@ export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         notifications,
         markAllNotificationsRead,
         resetDemoWorkspace,
+        knowledgeUser,
       }}
     >
       {children}

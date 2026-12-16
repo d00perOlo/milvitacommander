@@ -14,6 +14,7 @@ export type ModuleId =
   | 'REPORTS'
   | 'EXECUTION_HISTORY'
   | 'KNOWLEDGE_CENTER'
+  | 'ROADMAP'
   | 'SETTINGS';
 
 export type ConnectionState = 'ONLINE' | 'OFFLINE' | 'DEMO' | 'ERROR' | 'UNKNOWN';
@@ -59,7 +60,12 @@ export type ExecutionEventType =
   | 'ORCHESTRATOR_VALIDATING'
   | 'APPROVAL_REQUIRED'
   | 'TASK_COMPLETED'
-  | 'TASK_FAILED';
+  | 'TASK_FAILED'
+  | 'KNOWLEDGE_SEARCH_STARTED'
+  | 'KNOWLEDGE_RESULTS_FOUND'
+  | 'KNOWLEDGE_CONTEXT_ATTACHED'
+  | 'KNOWLEDGE_SOURCE_RETURNED'
+  | 'KNOWLEDGE_VERIFICATION_FAILED';
 
 export type PipelineStageId =
   | 'USER_COMMAND'
@@ -109,6 +115,7 @@ export interface AIAgent {
   completedTasksCount: number;
   taskHistory: AgentTaskHistoryItem[];
   dataSources: string[];
+  knowledgeCitations?: KnowledgeCitation[];
 }
 
 export interface ExecutionEvent {
@@ -124,6 +131,7 @@ export interface ExecutionEvent {
   detail?: string;
   progress?: number;
   partialResult?: { label: string; value: string; quality: DataQualityTag };
+  citations?: KnowledgeCitation[];
 }
 
 export interface OrchestratorLogEntry {
@@ -154,6 +162,8 @@ export interface ReportDocument {
   recommendations: string[];
   dataSources: string[];
   verificationStatus: 'VERIFIED' | 'PARTIAL_VERIFIED' | 'CONFLICT_DETECTED' | 'DRAFT_DEMO';
+  knowledgeCitations?: KnowledgeCitation[];
+  knowledgeVerificationSummary?: string;
   isDemo: boolean;
 }
 
@@ -362,6 +372,8 @@ export interface AppNotification {
 // KNOWLEDGE CENTER & GEMINI FILE SEARCH TYPES
 // ==========================================
 
+export type KnowledgeRole = 'ADMIN' | 'OPERATOR' | 'AUDITOR' | 'VIEWER';
+
 export type KnowledgeFileType = 'PDF' | 'DOCX' | 'TXT';
 
 export type KnowledgeIndexStatus =
@@ -369,7 +381,22 @@ export type KnowledgeIndexStatus =
   | 'PROCESSING'
   | 'INDEXED'
   | 'GEMINI_SYNCED'
+  | 'OCR_REQUIRED'
+  | 'OCR_PROCESSING'
+  | 'OCR_COMPLETED'
   | 'ERROR';
+
+export type KnowledgeOcrStatus =
+  | 'NOT_NEEDED'
+  | 'OCR_REQUIRED'
+  | 'OCR_PROCESSING'
+  | 'OCR_COMPLETED'
+  | 'OCR_FAILED';
+
+export type CitationVerificationStatus =
+  | 'CITATION_VERIFIED'
+  | 'CITATION_UNVERIFIED'
+  | 'NO_SOURCE_FOUND';
 
 export interface KnowledgeChunk {
   id: string;
@@ -382,6 +409,16 @@ export interface KnowledgeChunk {
   wordCount: number;
 }
 
+export interface KnowledgeDocumentVersion {
+  version: number;
+  updatedAt: string;
+  updatedBy: string;
+  changeNote: string;
+  indexStatus: KnowledgeIndexStatus;
+  pageCount: number;
+  chunkCount: number;
+}
+
 export interface KnowledgeDocument {
   id: string;
   title: string;
@@ -390,14 +427,25 @@ export interface KnowledgeDocument {
   mimeType: string;
   sizeBytes: number;
   category: string;
+  categories: string[];
   tags: string[];
   assignedAgents: AgentId[];
+  allowedRoles: KnowledgeRole[];
   indexStatus: KnowledgeIndexStatus;
+  ocrRequired: boolean;
+  ocrStatus: KnowledgeOcrStatus;
+  extractedCharsCount: number;
+  isOutdated: boolean;
+  validUntil: string | null;
+  version: number;
+  versionHistory: KnowledgeDocumentVersion[];
+  airtableSyncStatus: 'PENDING_MIGRATION' | 'READY_FOR_SYNC' | 'DEFERRED_DEMO';
   geminiFileSearchStoreName?: string | null;
   geminiDocumentDisplayName?: string | null;
   pageCount: number;
   chunkCount: number;
   uploadedAt: string;
+  uploadedBy: string;
   indexedAt?: string | null;
   errorMessage?: string | null;
   isReferenceSeed?: boolean;
@@ -410,12 +458,15 @@ export interface KnowledgeSearchHit {
   originalFileName: string;
   fileType: KnowledgeFileType;
   category: string;
+  categories: string[];
   assignedAgents: AgentId[];
   pageNumber: number;
   sectionTitle: string;
   excerpt: string;
   score: number;
   indexStatus: KnowledgeIndexStatus;
+  isOutdated: boolean;
+  validUntil: string | null;
 }
 
 export interface KnowledgeCitation {
@@ -425,6 +476,9 @@ export interface KnowledgeCitation {
   pageNumber: number;
   sectionTitle: string;
   excerpt: string;
+  citationStatus: CitationVerificationStatus;
+  isOutdated?: boolean;
+  validUntil?: string | null;
 }
 
 export interface KnowledgeAgentTestResult {
@@ -436,10 +490,54 @@ export interface KnowledgeAgentTestResult {
   answer: string;
   mode: 'GEMINI_FILE_SEARCH' | 'LOCAL_EXCERPT_ONLY';
   modelUsed?: string;
+  verificationStatus: CitationVerificationStatus;
+  insufficientEvidence: boolean;
+  outdatedWarning: string | null;
+  contradictionsDetected: string[];
   citations: KnowledgeCitation[];
   groundedByGemini: boolean;
   executionTimeMs: number;
   timestamp: string;
+}
+
+export interface OrchestratorAgentKnowledgeBundle {
+  agentId: AgentId;
+  agentName: string;
+  searchQuery: string;
+  matchedHitsCount: number;
+  searchedDocuments: string[];
+  citations: KnowledgeCitation[];
+  verificationStatus: CitationVerificationStatus;
+  outdatedWarnings: string[];
+  ocrBlockedDocuments: string[];
+  contradictionsDetected: string[];
+  auditorPassed: boolean;
+  auditorNote: string;
+  summary: string;
+}
+
+export interface OrchestratorKnowledgeQueryResult {
+  command: string;
+  timestamp: string;
+  totalHits: number;
+  totalVerifiedCitations: number;
+  totalUnverifiedCitations: number;
+  totalNoSourceAgents: number;
+  outdatedWarnings: string[];
+  ocrBlockedDocuments: string[];
+  contradictionsDetected: string[];
+  bundles: OrchestratorAgentKnowledgeBundle[];
+}
+
+export interface PersistenceArchitectureStatus {
+  blobStorageDriver: string;
+  metadataStoreDriver: string;
+  registryDriver: string;
+  migrationTargets: {
+    blobStorage: string;
+    metadataDatabase: string;
+    milvitaRegistry: string;
+  };
 }
 
 export interface KnowledgeSystemStatus {
@@ -448,6 +546,53 @@ export interface KnowledgeSystemStatus {
   totalDocuments: number;
   indexedDocuments: number;
   geminiSyncedDocuments: number;
+  ocrRequiredDocuments: number;
+  outdatedDocuments: number;
   totalChunks: number;
+  persistence: PersistenceArchitectureStatus;
 }
+
+export interface KnowledgeUserPublic {
+  id: string;
+  username: string;
+  displayName: string;
+  role: KnowledgeRole;
+  createdAt: string;
+}
+
+export interface KnowledgeAuthStatus {
+  initialized: boolean;
+  passcodeConfigured: boolean;
+  authenticated: boolean;
+  user: KnowledgeUserPublic | null;
+}
+
+export interface KnowledgeAuditLogEntry {
+  id: string;
+  timestamp: string;
+  actorId: string;
+  actorName: string;
+  actorRole: KnowledgeRole | 'ANONYMOUS';
+  action:
+    | 'AUTH_SETUP'
+    | 'AUTH_LOGIN'
+    | 'AUTH_LOGIN_FAILED'
+    | 'AUTH_LOGOUT'
+    | 'USER_CREATED'
+    | 'DOCUMENT_UPLOADED'
+    | 'DOCUMENT_UPDATED'
+    | 'DOCUMENT_DELETED'
+    | 'DOCUMENT_REINDEXED'
+    | 'OCR_STARTED'
+    | 'OCR_COMPLETED'
+    | 'OCR_FAILED'
+    | 'ACCESS_DENIED'
+    | 'AGENT_KNOWLEDGE_TESTED'
+    | 'ORCHESTRATOR_KNOWLEDGE_QUERY';
+  targetDocumentId?: string | null;
+  outcome: 'SUCCESS' | 'DENIED' | 'ERROR';
+  ip: string;
+  detail: string;
+}
+
 
