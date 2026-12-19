@@ -26,7 +26,7 @@ export const AgentDetailModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-2 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-1.5 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`Panel agenta ${agent.name}`}
@@ -34,7 +34,7 @@ export const AgentDetailModal: React.FC = () => {
         if (e.target === e.currentTarget) closeAgentDetail();
       }}
     >
-      <div className="win95-window w-full max-w-4xl max-h-[90vh] flex flex-col">
+      <div className="win95-window w-full max-w-4xl max-h-[94dvh] sm:max-h-[90vh] flex flex-col">
         {/* Title Bar */}
         <div className="win95-titlebar px-3 py-2 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -201,7 +201,22 @@ export const AgentDetailModal: React.FC = () => {
                 <span>{agent.lastResult}</span>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="sm:hidden divide-y divide-[#EAEAEA]">
+                {agent.taskHistory.map((h) => (
+                  <div key={`mob-hist-${h.executionId}`} className="py-2 space-y-1 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+                      <span className="font-bold text-[#1B365D]">{h.executionId}</span>
+                      <span>
+                        {h.durationSec}s · <strong>{PL_OUTCOME_LABELS[h.outcome]}</strong>
+                      </span>
+                    </div>
+                    <div className="font-semibold text-[#202020]">{h.command}</div>
+                    <div className="text-[11px] text-[#404040]">{h.summary}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-[#C0C0C0] font-mono text-[11px] text-[#525252]">

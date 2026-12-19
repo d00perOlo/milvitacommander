@@ -1,19 +1,50 @@
-import React, { useState } from 'react';
-import { Download, FileDown, FileText, Loader2, ShieldAlert } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronUp,
+  Download,
+  FileDown,
+  FileText,
+  Loader2,
+  ShieldAlert,
+  SlidersHorizontal,
+  Stamp,
+} from 'lucide-react';
 import { useCommander } from '../../context/CommanderContext';
 import { DataQualityBadge, DemoModeNotice } from '../common/StatusBadges';
+import { PdfWatermarkConfigPanel } from '../common/PdfWatermarkConfigPanel';
 import { Win95Window } from '../common/Win95Window';
 import {
   PL_CITATION_STATUS_LABELS,
   PL_DATA_QUALITY_LABELS,
   PL_VERIFICATION_STATUS_LABELS,
 } from '../../utils/labelsPl';
+import {
+  formatWatermarkText,
+  loadPdfWatermarkConfig,
+  type PdfWatermarkConfig,
+  savePdfWatermarkConfig,
+  subscribePdfWatermarkConfig,
+} from '../../utils/pdfWatermark';
 
 export const ReportsView: React.FC = () => {
   const { reports, selectedReportId, setSelectedReportId, agents, setActiveModule } =
     useCommander();
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [watermarkOpen, setWatermarkOpen] = useState(false);
+  const [watermarkConfig, setWatermarkConfig] = useState<PdfWatermarkConfig>(() =>
+    loadPdfWatermarkConfig()
+  );
+
+  useEffect(() => {
+    return subscribePdfWatermarkConfig(setWatermarkConfig);
+  }, []);
+
+  const handleWatermarkChange = (next: PdfWatermarkConfig) => {
+    const saved = savePdfWatermarkConfig(next);
+    setWatermarkConfig(saved);
+  };
 
   const activeReport =
     reports.find((r) => r.id === selectedReportId) || reports[0] || null;
@@ -37,7 +68,7 @@ export const ReportsView: React.FC = () => {
     setPdfError(null);
     try {
       const { downloadReportAsPdf } = await import('../../services/pdfReportService');
-      await downloadReportAsPdf(activeReport, agents);
+      await downloadReportAsPdf(activeReport, agents, watermarkConfig);
     } catch (err) {
       setPdfError(
         err instanceof Error ? err.message : 'Nie udało się wygenerować pliku PDF.'
@@ -63,7 +94,7 @@ export const ReportsView: React.FC = () => {
               Brak wygenerowanych raportów.
             </div>
           ) : (
-            <div className="space-y-2 max-h-[600px] overflow-y-auto pr-0.5">
+            <div className="space-y-2 max-h-[250px] lg:max-h-[600px] overflow-y-auto pr-0.5">
               {reports.map((rep) => {
                 const isSelected = activeReport?.id === rep.id;
                 return (
@@ -115,7 +146,22 @@ export const ReportsView: React.FC = () => {
           className="lg:col-span-8"
           headerRight={
             activeReport && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setWatermarkOpen((v) => !v)}
+                  aria-expanded={watermarkOpen}
+                  className="win95-btn px-2 py-0.5 text-[11px]"
+                  title="Konfiguruj znak wodny (firma i data) dla eksportu PDF"
+                >
+                  <Stamp className="w-3 h-3 text-[#1B365D]" />
+                  <span>Znak wodny</span>
+                  {watermarkOpen ? (
+                    <ChevronUp className="w-3 h-3" />
+                  ) : (
+                    <ChevronDown className="w-3 h-3" />
+                  )}
+                </button>
                 <button
                   onClick={handleDownloadPdf}
                   disabled={pdfBusy}
@@ -140,6 +186,37 @@ export const ReportsView: React.FC = () => {
             )
           }
         >
+          {/* Compact watermark status & configuration bar */}
+          <div className="mb-3 space-y-2">
+            <div className="win95-raised bg-[#ECECEC] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Stamp className="w-3.5 h-3.5 text-[#1B365D] shrink-0" />
+                <span className="font-bold text-[#202020]">Znak wodny PDF:</span>
+                <span className="font-mono text-[#1B365D] truncate">
+                  {watermarkConfig.enabled
+                    ? `${formatWatermarkText(watermarkConfig).replace(/\n/g, ' · ') || 'Brak treści'} (krycie ${Math.round(watermarkConfig.opacity * 100)}%, kąt ${watermarkConfig.angle}°)`
+                    : 'Wyłączony'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWatermarkOpen((v) => !v)}
+                aria-expanded={watermarkOpen}
+                className="win95-btn px-2 py-0.5 text-[10px]"
+              >
+                <SlidersHorizontal className="w-3 h-3" />
+                <span>{watermarkOpen ? 'Ukryj konfigurację' : 'Konfiguruj znak wodny'}</span>
+              </button>
+            </div>
+
+            {watermarkOpen && (
+              <PdfWatermarkConfigPanel
+                config={watermarkConfig}
+                onChange={handleWatermarkChange}
+              />
+            )}
+          </div>
+
           {pdfError && (
             <div className="mb-3 win95-sunken p-2 bg-[#FBEAEA] border-[#C83B35] text-xs text-[#C83B35] font-semibold">
               Błąd eksportu PDF: {pdfError}
@@ -200,12 +277,31 @@ export const ReportsView: React.FC = () => {
                 </span>
               </div>
 
-              {/* Findings Table */}
+              {/* Findings Table (Desktop/Tablet) & Cards (Mobile) */}
               <div className="win95-sunken bg-white p-3">
                 <div className="text-xs font-bold text-[#202020] mb-2">
                   WYNIKI SZCZEGÓŁOWE I KLASYFIKACJA JAKOŚCI DANYCH
                 </div>
-                <div className="overflow-x-auto">
+
+                <div className="sm:hidden divide-y divide-[#EAEAEA]">
+                  {activeReport.findings.map((f) => (
+                    <div key={`mob-${f.id}`} className="py-2.5 space-y-1 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="font-semibold text-[#202020]">{f.title}</span>
+                        <DataQualityBadge quality={f.quality} />
+                      </div>
+                      <div className="font-mono font-bold tabular-nums text-[#1B365D]">
+                        {f.value}
+                      </div>
+                      <div className="text-[11px] text-[#404040]">
+                        <div>Źródło: {f.source}</div>
+                        {f.note && <div className="text-[#946300] mt-0.5">{f.note}</div>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="hidden sm:block overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-[#C0C0C0] font-mono text-[11px] text-[#525252]">

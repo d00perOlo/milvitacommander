@@ -48,18 +48,21 @@ export const TasksView: React.FC = () => {
           </select>
         }
       >
-        <form onSubmit={handleAdd} className="win95-sunken p-2.5 bg-[#F6F6F6] mb-3 flex flex-wrap gap-2">
+        <form
+          onSubmit={handleAdd}
+          className="win95-sunken p-2.5 bg-[#F6F6F6] mb-3 flex flex-wrap gap-2"
+        >
           <input
             type="text"
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
             placeholder="Dodaj nowe zadanie operacyjne..."
-            className="win95-sunken flex-1 min-w-[200px] px-2.5 py-1 text-xs"
+            className="win95-sunken w-full sm:flex-1 min-w-0 px-2.5 py-1.5 sm:py-1 text-xs"
           />
           <select
             value={newAgent}
             onChange={(e) => setNewAgent(e.target.value as AgentId)}
-            className="win95-sunken px-2 py-1 text-xs"
+            className="win95-sunken flex-1 sm:flex-initial min-w-[140px] px-2 py-1.5 sm:py-1 text-xs"
           >
             {agents.map((a) => (
               <option key={a.id} value={a.id}>
@@ -70,82 +73,128 @@ export const TasksView: React.FC = () => {
           <select
             value={newPriority}
             onChange={(e) => setNewPriority(e.target.value as OperationalTask['priority'])}
-            className="win95-sunken px-2 py-1 text-xs"
+            className="win95-sunken flex-1 sm:flex-initial min-w-[110px] px-2 py-1.5 sm:py-1 text-xs"
           >
             <option value="CRITICAL">{PL_PRIORITY_LABELS.CRITICAL}</option>
             <option value="HIGH">{PL_PRIORITY_LABELS.HIGH}</option>
             <option value="MEDIUM">{PL_PRIORITY_LABELS.MEDIUM}</option>
             <option value="LOW">{PL_PRIORITY_LABELS.LOW}</option>
           </select>
-          <button type="submit" className="win95-btn-lime px-3 py-1 text-xs">
+          <button type="submit" className="win95-btn-lime w-full sm:w-auto px-3 py-2 sm:py-1 text-xs">
             <Plus className="w-3.5 h-3.5" />
             <span>Dodaj zadanie</span>
           </button>
         </form>
 
-        <div className="win95-sunken bg-white overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
-                <th className="py-2 px-2.5">ID</th>
-                <th className="py-2 px-2.5">Zadanie</th>
-                <th className="py-2 px-2.5">Priorytet</th>
-                <th className="py-2 px-2.5">Termin</th>
-                <th className="py-2 px-2.5">Przypisany agent</th>
-                <th className="py-2 px-2.5">Status</th>
-                <th className="py-2 px-2.5">Akcja</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EAEAEA]">
-              {filtered.map((t) => (
-                <tr key={t.id}>
-                  <td className="py-2 px-2.5 font-mono font-bold text-[#1B365D]">{t.id}</td>
-                  <td
-                    className={`py-2 px-2.5 font-medium ${
-                      t.status === 'DONE' ? 'line-through text-[#707070]' : 'text-[#202020]'
+        <div className="win95-sunken bg-white">
+          <div className="md:hidden divide-y divide-[#EAEAEA]">
+            {filtered.map((t) => (
+              <div key={`mob-task-${t.id}`} className="p-2.5 space-y-1.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+                  <span className="font-bold text-[#1B365D]">{t.id}</span>
+                  <span
+                    className={`font-bold ${
+                      t.priority === 'CRITICAL'
+                        ? 'text-[#C83B35]'
+                        : t.priority === 'HIGH'
+                        ? 'text-[#D99B20]'
+                        : 'text-[#404040]'
                     }`}
                   >
-                    {t.title}
-                  </td>
-                  <td className="py-2 px-2.5 font-mono text-[11px] font-bold">
-                    <span
-                      className={
-                        t.priority === 'CRITICAL'
-                          ? 'text-[#C83B35]'
-                          : t.priority === 'HIGH'
-                          ? 'text-[#D99B20]'
-                          : 'text-[#404040]'
-                      }
-                    >
-                      {PL_PRIORITY_LABELS[t.priority]}
-                    </span>
-                  </td>
-                  <td className="py-2 px-2.5 font-mono tabular-nums">{t.dueDate}</td>
-                  <td className="py-2 px-2.5 font-mono text-[11px]">
-                    {PL_AGENT_NAMES[t.assignedAgent]}
-                  </td>
-                  <td className="py-2 px-2.5 font-mono text-[11px] font-bold">
-                    {PL_TASK_STATUS_LABELS[t.status]}
-                  </td>
-                  <td className="py-2 px-2.5">
-                    <button
-                      onClick={() => toggleTaskStatus(t.id)}
-                      className="win95-btn px-2 py-0.5 text-[11px]"
-                    >
-                      Zmień status
-                    </button>
-                  </td>
+                    {PL_PRIORITY_LABELS[t.priority]}
+                  </span>
+                </div>
+                <div
+                  className={`font-medium ${
+                    t.status === 'DONE' ? 'line-through text-[#707070]' : 'text-[#202020]'
+                  }`}
+                >
+                  {t.title}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="font-mono text-[10px] text-[#525252] tabular-nums">
+                    {PL_AGENT_NAMES[t.assignedAgent]} · {t.dueDate} ·{' '}
+                    <strong>{PL_TASK_STATUS_LABELS[t.status]}</strong>
+                  </span>
+                  <button
+                    onClick={() => toggleTaskStatus(t.id)}
+                    className="win95-btn px-2.5 py-1 text-[11px]"
+                  >
+                    Zmień status
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
+                  <th className="py-2 px-2.5">ID</th>
+                  <th className="py-2 px-2.5">Zadanie</th>
+                  <th className="py-2 px-2.5">Priorytet</th>
+                  <th className="py-2 px-2.5">Termin</th>
+                  <th className="py-2 px-2.5">Przypisany agent</th>
+                  <th className="py-2 px-2.5">Status</th>
+                  <th className="py-2 px-2.5">Akcja</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[#EAEAEA]">
+                {filtered.map((t) => (
+                  <tr key={t.id}>
+                    <td className="py-2 px-2.5 font-mono font-bold text-[#1B365D]">{t.id}</td>
+                    <td
+                      className={`py-2 px-2.5 font-medium ${
+                        t.status === 'DONE' ? 'line-through text-[#707070]' : 'text-[#202020]'
+                      }`}
+                    >
+                      {t.title}
+                    </td>
+                    <td className="py-2 px-2.5 font-mono text-[11px] font-bold">
+                      <span
+                        className={
+                          t.priority === 'CRITICAL'
+                            ? 'text-[#C83B35]'
+                            : t.priority === 'HIGH'
+                            ? 'text-[#D99B20]'
+                            : 'text-[#404040]'
+                        }
+                      >
+                        {PL_PRIORITY_LABELS[t.priority]}
+                      </span>
+                    </td>
+                    <td className="py-2 px-2.5 font-mono tabular-nums">{t.dueDate}</td>
+                    <td className="py-2 px-2.5 font-mono text-[11px]">
+                      {PL_AGENT_NAMES[t.assignedAgent]}
+                    </td>
+                    <td className="py-2 px-2.5 font-mono text-[11px] font-bold">
+                      {PL_TASK_STATUS_LABELS[t.status]}
+                    </td>
+                    <td className="py-2 px-2.5">
+                      <button
+                        onClick={() => toggleTaskStatus(t.id)}
+                        className="win95-btn px-2 py-0.5 text-[11px]"
+                      >
+                        Zmień status
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </Win95Window>
     </div>
   );
 };
 
-export const SettingsView: React.FC = () => {
+interface SettingsViewProps {
+  focus?: 'GENERAL' | 'INTEGRATIONS';
+}
+
+export const SettingsView: React.FC<SettingsViewProps> = ({ focus = 'GENERAL' }) => {
   const { connections, setConnectionState, resetDemoWorkspace, setActiveModule } = useCommander();
   const [resetDone, setResetDone] = useState(false);
 
@@ -160,12 +209,19 @@ export const SettingsView: React.FC = () => {
 
   return (
     <div className="space-y-3">
-      <DemoModeNotice contextLabel="USTAWIENIA — KONFIGURACJA SYSTEMU, ADAPTERÓW I UPRAWNIEŃ" />
+      <DemoModeNotice
+        contextLabel={
+          focus === 'INTEGRATIONS'
+            ? 'INTEGRACJE — KONFIGURACJA POŁĄCZEŃ I ADAPTERÓW SYSTEMU'
+            : 'USTAWIENIA OGÓLNE — KONFIGURACJA SYSTEMU, ADAPTERÓW I UPRAWNIEŃ'
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <Win95Window
           title="ADAPTERY INTEGRACJI I SYMULATOR POŁĄCZEŃ"
           icon={<Settings className="w-4 h-4" />}
+          className={focus === 'INTEGRATIONS' ? 'ring-1 ring-[#1B365D]' : ''}
         >
           <div className="space-y-2.5">
             <p className="text-xs text-[#404040]">
@@ -178,13 +234,13 @@ export const SettingsView: React.FC = () => {
                 return (
                   <div
                     key={ad.key}
-                    className="p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    className="p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <div className="font-bold text-[#202020]">{ad.label}</div>
                       <div className="text-[11px] text-[#525252]">{ad.desc}</div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
                       <ConnectionTag state={val} />
                       <select
                         value={val}

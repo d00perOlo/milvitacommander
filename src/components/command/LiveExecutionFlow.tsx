@@ -206,7 +206,7 @@ export const LiveExecutionFlow: React.FC = () => {
           </span>
         </div>
 
-        <div className="flex items-center gap-1 overflow-x-auto pb-1">
+        <div className="flex items-center gap-1 overflow-x-auto snap-x pb-1">
           {VISUAL_STAGES.map((step, idx) => {
             const isCompleted =
               activeExecution.status === 'COMPLETED' ||
@@ -526,7 +526,7 @@ export const LiveExecutionFlow: React.FC = () => {
                   {(latestComm || citationsCount > 0) && (
                     <div className="pt-1 border-t border-[#E6E6E6] flex flex-wrap items-center justify-between gap-2 text-[10px]">
                       {latestComm ? (
-                        <div className="font-mono text-[#1B365D] truncate min-w-0">
+                        <div className="font-mono text-[#1B365D] break-words sm:truncate min-w-0">
                           {latestComm.direction === 'INBOUND' ? '←' : '→'} [{latestComm.timestamp}]{' '}
                           {latestComm.message}
                         </div>

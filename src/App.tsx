@@ -2,13 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { AgentDetailModal } from './components/agents/AgentDetailModal';
 import { AgentsView } from './components/agents/AgentsView';
 import { CommandCenterView } from './components/command/CommandCenterView';
-import { CommandPalette } from './components/common/CommandPalette';
 import { OfflineIndicator } from './components/common/PWAWidgets';
+import { KnowledgeCenterView } from './components/knowledge/KnowledgeCenterView';
 import { BottomStatusBar } from './components/layout/BottomStatusBar';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
-import { SidebarNav } from './components/layout/SidebarNav';
 import { TopSystemBar } from './components/layout/TopSystemBar';
-import { KnowledgeCenterView } from './components/knowledge/KnowledgeCenterView';
 import { ApprovalCenterView } from './components/modules/ApprovalCenterView';
 import { ExecutionHistoryView } from './components/modules/ExecutionHistoryView';
 import {
@@ -23,10 +21,16 @@ import { FinanceView, ProductsView } from './components/modules/ProductsFinanceV
 import { ReportsView } from './components/modules/ReportsView';
 import { RoadmapGanttView } from './components/modules/RoadmapGanttView';
 import { SettingsView, TasksView } from './components/modules/TasksSettingsViews';
+import { Breadcrumbs } from './components/navigation/Breadcrumbs';
+import { CommandPalette } from './components/navigation/CommandPalette';
+import { ModulePlaceholder } from './components/navigation/ModulePlaceholder';
+import { Sidebar } from './components/navigation/Sidebar';
+import { MODULE_BY_ID } from './config/moduleRegistry';
 import { CommanderProvider, useCommander } from './context/CommanderContext';
+import { NavigationProvider, useNavigation } from './hooks/useNavigation';
 
 const ActiveModuleRouter: React.FC = () => {
-  const { activeModule } = useCommander();
+  const { activeModule, activeModuleDef } = useNavigation();
 
   switch (activeModule) {
     case 'OVERVIEW':
@@ -62,9 +66,11 @@ const ActiveModuleRouter: React.FC = () => {
     case 'ROADMAP':
       return <RoadmapGanttView />;
     case 'SETTINGS':
-      return <SettingsView />;
+      return <SettingsView focus="GENERAL" />;
+    case 'INTEGRATIONS':
+      return <SettingsView focus="INTEGRATIONS" />;
     default:
-      return <CommandCenterView />;
+      return <ModulePlaceholder module={activeModuleDef ?? MODULE_BY_ID.OVERVIEW} />;
   }
 };
 
@@ -110,13 +116,18 @@ const CommanderShell: React.FC = () => {
       />
 
       <div className="flex-1 min-h-0 flex overflow-hidden">
-        <SidebarNav
+        <Sidebar
           mobileOpen={mobileNavOpen}
           onCloseMobile={() => setMobileNavOpen(false)}
         />
 
-        <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-2.5 pb-6 sm:p-4 sm:pb-6 lg:pb-4 bg-[#C0C0C0]">
-          <div className="max-w-[1440px] mx-auto">
+        <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-2 sm:p-3.5 lg:p-4 bg-[#C0C0C0]">
+          <div className="max-w-[1440px] mx-auto space-y-3 pb-2">
+            {/* Mobile / Tablet Breadcrumb Bar */}
+            <div className="lg:hidden win95-sunken bg-[#F4F6F9] px-2.5 py-1.5">
+              <Breadcrumbs />
+            </div>
+
             <ActiveModuleRouter />
           </div>
         </main>
@@ -141,7 +152,9 @@ const CommanderShell: React.FC = () => {
 export default function App() {
   return (
     <CommanderProvider>
-      <CommanderShell />
+      <NavigationProvider>
+        <CommanderShell />
+      </NavigationProvider>
     </CommanderProvider>
   );
 }

@@ -132,38 +132,38 @@ export const OverviewView: React.FC = () => {
             </span>
           }
         >
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-            <div className="win95-sunken p-2 bg-white flex flex-col justify-between gap-1">
-              <span className="text-[10px] font-mono text-[#525252]">BRAMA API</span>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="win95-sunken p-2 bg-white flex flex-col justify-between gap-1.5 min-w-0 min-h-[58px]">
+              <span className="text-[10px] font-mono text-[#525252] truncate">BRAMA API</span>
               <ConnectionTag state={connections.apiGateway} />
             </div>
 
-            <div className="win95-sunken p-2 bg-white flex flex-col justify-between gap-1">
-              <span className="text-[10px] font-mono text-[#525252]">MAKE</span>
+            <div className="win95-sunken p-2 bg-white flex flex-col justify-between gap-1.5 min-w-0 min-h-[58px]">
+              <span className="text-[10px] font-mono text-[#525252] truncate">MAKE</span>
               <ConnectionTag state={connections.make} />
             </div>
 
-            <div className="win95-sunken p-2 bg-white flex flex-col justify-between gap-1">
-              <span className="text-[10px] font-mono text-[#525252]">AIRTABLE</span>
+            <div className="win95-sunken p-2 bg-white flex flex-col justify-between gap-1.5 min-w-0 min-h-[58px]">
+              <span className="text-[10px] font-mono text-[#525252] truncate">AIRTABLE</span>
               <ConnectionTag state={connections.airtable} />
             </div>
 
-            <div className="win95-sunken p-2 bg-white flex flex-col justify-between gap-1">
-              <span className="text-[10px] font-mono text-[#525252]">SHOPIFY</span>
+            <div className="win95-sunken p-2 bg-white flex flex-col justify-between gap-1.5 min-w-0 min-h-[58px]">
+              <span className="text-[10px] font-mono text-[#525252] truncate">SHOPIFY</span>
               <ConnectionTag state={connections.shopify} />
             </div>
 
             <button
               type="button"
               onClick={() => setActiveModule('KNOWLEDGE_CENTER')}
-              className="win95-sunken p-2 bg-white hover:bg-[#F6F9FC] text-left flex flex-col justify-between gap-1 transition-colors cursor-pointer"
+              className="win95-sunken p-2 bg-white hover:bg-[#F6F9FC] text-left flex flex-col justify-between gap-1.5 min-w-0 min-h-[58px] transition-colors cursor-pointer"
             >
-              <span className="text-[10px] font-mono text-[#525252] flex items-center gap-1">
+              <span className="text-[10px] font-mono text-[#525252] flex items-center gap-1 min-w-0">
                 <Win95PixelIcon name="notepad_blue" size={11} />
-                <span>BAZA WIEDZY</span>
+                <span className="truncate">BAZA WIEDZY</span>
               </span>
               <span
-                className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-[2px] w-fit ${
+                className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-[2px] w-fit max-w-full truncate ${
                   knowledgeUser
                     ? 'bg-[#E6F4EA] text-[#16803C] border-[#16803C]'
                     : 'bg-[#FDF5E6] text-[#9A6700] border-[#D99B20]'
@@ -173,9 +173,9 @@ export const OverviewView: React.FC = () => {
               </span>
             </button>
 
-            <div className="win95-sunken p-2 bg-white flex flex-col justify-between gap-1">
-              <span className="text-[10px] font-mono text-[#525252]">TRYB PRACY</span>
-              <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-[2px] w-fit bg-[#1B365D] text-[#84CC16] border-[#0C1B33]">
+            <div className="win95-sunken p-2 bg-white flex flex-col justify-between gap-1.5 min-w-0 min-h-[58px]">
+              <span className="text-[10px] font-mono text-[#525252] truncate">TRYB PRACY</span>
+              <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-[2px] w-fit max-w-full truncate bg-[#1B365D] text-[#84CC16] border-[#0C1B33]">
                 DEMO / LOKALNY
               </span>
             </div>
@@ -225,7 +225,7 @@ export const OverviewView: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => setActiveModule('SETTINGS')}
+                onClick={() => setActiveModule('INTEGRATIONS')}
                 className="text-[10px] text-[#1B365D] hover:underline cursor-pointer"
               >
                 Konfiguracja połączeń →
@@ -251,19 +251,22 @@ export const OverviewView: React.FC = () => {
             </button>
           }
         >
-          <form onSubmit={handleRunQuickCommand} className="flex items-center gap-2">
+          <form
+            onSubmit={handleRunQuickCommand}
+            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+          >
             <input
               type="text"
               value={quickCmd}
               onChange={(e) => setQuickCmd(e.target.value)}
               placeholder="Wpisz polecenie, np. Przeanalizuj rentowność MILVITA LIGHT 12H..."
               aria-label="Szybkie polecenie do Orkiestratora"
-              className="win95-sunken flex-1 px-2.5 py-1.5 text-xs text-[#202020] placeholder-[#707070] focus:outline-none"
+              className="win95-sunken flex-1 min-w-0 px-2.5 py-1.5 text-xs text-[#202020] placeholder-[#707070] focus:outline-none"
             />
             <button
               type="submit"
               disabled={!quickCmd.trim()}
-              className="win95-btn-lime px-3.5 py-1.5 text-xs uppercase tracking-wide shrink-0"
+              className="win95-btn-lime px-3.5 py-2 sm:py-1.5 text-xs uppercase tracking-wide shrink-0"
             >
               <Play className="w-3.5 h-3.5" />
               <span>WYKONAJ</span>
@@ -274,16 +277,16 @@ export const OverviewView: React.FC = () => {
             <div className="text-[10px] font-mono font-semibold text-[#525252]">
               SKRÓTY POLECEŃ (uruchom natychmiast):
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {SAMPLE_COMMANDS.slice(0, 4).map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => handleShortcutCommand(item.command)}
-                  title={item.tag}
-                  className="win95-btn px-2 py-1 text-[11px] font-medium text-[#1B365D] text-left max-w-full"
+                  title={`${item.tag}: ${item.command}`}
+                  className="win95-btn px-2.5 py-1.5 text-[11px] font-medium text-[#1B365D] text-left justify-start min-w-0 w-full"
                 >
-                  <span className="truncate">{item.command}</span>
+                  <span className="truncate block w-full">{item.command}</span>
                 </button>
               ))}
             </div>
@@ -323,7 +326,7 @@ export const OverviewView: React.FC = () => {
                 key={ag.id}
                 type="button"
                 onClick={() => openAgentDetail(ag.id)}
-                className={`text-left p-2.5 border rounded-[2px] transition-colors cursor-pointer ${
+                className={`h-full min-w-0 flex flex-col justify-between text-left p-2.5 border rounded-[2px] transition-colors cursor-pointer ${
                   isWorking
                     ? 'bg-[#FFFFFF] border-[#3478B8] ring-1 ring-[#3478B8]'
                     : isDone
@@ -333,33 +336,35 @@ export const OverviewView: React.FC = () => {
                     : 'bg-[#F8F8F8] border-[#C0C0C0] hover:bg-white'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-6 h-6 win95-raised bg-[#F0F0F0] flex items-center justify-center shrink-0">
-                      <Win95PixelIcon name={getAgentPixelIconName(ag.id)} size={16} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#202020] truncate">{ag.name}</div>
-                      <div className="text-[10px] font-mono text-[#525252] truncate">
-                        {ag.code} · <AnimatedNumber value={ag.completedTasksCount} /> zad.
+                <div className="w-full min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <span className="w-6 h-6 win95-raised bg-[#F0F0F0] flex items-center justify-center shrink-0">
+                        <Win95PixelIcon name={getAgentPixelIconName(ag.id)} size={16} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-bold text-[#202020] truncate">{ag.name}</div>
+                        <div className="text-[10px] font-mono text-[#525252] truncate">
+                          {ag.code} · <AnimatedNumber value={ag.completedTasksCount} /> zad.
+                        </div>
                       </div>
                     </div>
+                    <AgentStatusBadge status={ag.status} />
                   </div>
-                  <AgentStatusBadge status={ag.status} />
+
+                  <div
+                    className="mt-2 text-[11px] text-[#404040] truncate"
+                    title={ag.currentTask || ag.activeOperations[0] || ag.lastResult}
+                  >
+                    {ag.currentTask || ag.activeOperations[0] || ag.lastResult}
+                  </div>
                 </div>
 
-                <div
-                  className="mt-2 text-[11px] text-[#404040] truncate"
-                  title={ag.currentTask || ag.activeOperations[0] || ag.lastResult}
-                >
-                  {ag.currentTask || ag.activeOperations[0] || ag.lastResult}
-                </div>
-
-                <div className="mt-2 flex items-center gap-2">
+                <div className="mt-2.5 w-full flex items-center gap-2">
                   <div className="win95-progress-track flex-1 h-[12px]">
                     <div className="win95-progress-fill" style={{ width: `${ag.progress}%` }} />
                   </div>
-                  <span className="text-[10px] font-mono text-[#202020] w-8 text-right">
+                  <span className="text-[10px] font-mono tabular-nums text-[#202020] w-8 text-right shrink-0">
                     <AnimatedNumber value={ag.progress} suffix="%" />
                   </span>
                 </div>
@@ -398,7 +403,7 @@ export const OverviewView: React.FC = () => {
                   key={exe.id}
                   className="p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-[#F8FAFC] transition-colors"
                 >
-                  <div className="min-w-0 space-y-0.5">
+                  <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
                       <span className="font-bold text-[#1B365D]">{exe.id}</span>
                       <ExecutionStatusBadge status={exe.status} />
@@ -487,11 +492,11 @@ export const OverviewView: React.FC = () => {
               Brak oczekujących propozycji zmian.
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2 flex-1">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1">
               {pendingApprovals.slice(0, 3).map((a) => (
                 <div
                   key={a.id}
-                  className="win95-sunken bg-white p-2.5 flex flex-col justify-between gap-2 hover:bg-[#FFFDF5] transition-colors"
+                  className="win95-sunken bg-white p-2.5 flex flex-col justify-between gap-2 hover:bg-[#FFFDF5] transition-colors min-w-0 h-full"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="font-mono text-[10px] text-[#946300] font-bold truncate">
@@ -500,14 +505,14 @@ export const OverviewView: React.FC = () => {
                     <div className="text-xs font-bold text-[#202020] line-clamp-2 leading-snug">
                       {a.title}
                     </div>
-                    <div className="text-[11px] text-[#525252] line-clamp-2 leading-snug">
+                    <div className="text-[11px] text-[#525252] line-clamp-3 leading-snug">
                       {a.proposedChange}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setActiveModule('APPROVAL_CENTER')}
-                    className="win95-btn-primary w-full py-1 text-[10px]"
+                    className="win95-btn-primary w-full py-1 text-[10px] mt-auto"
                   >
                     <span>Rozpatrz</span>
                     <ArrowRight className="w-3 h-3" />
@@ -554,13 +559,13 @@ export const OverviewView: React.FC = () => {
                 return (
                   <div
                     key={rep.id}
-                    className="p-2.5 flex items-center justify-between gap-2.5 text-xs hover:bg-[#F8FAFC] transition-colors"
+                    className="p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs hover:bg-[#F8FAFC] transition-colors"
                   >
-                    <div className="flex items-start gap-2 min-w-0">
+                    <div className="flex items-start gap-2 min-w-0 flex-1">
                       <span className="w-6 h-6 win95-raised bg-[#F0F0F0] flex items-center justify-center shrink-0 mt-0.5">
                         <Win95PixelIcon name="doc_chart" size={15} />
                       </span>
-                      <div className="min-w-0 space-y-0.5">
+                      <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
                           <span className="font-bold text-[#1B365D]">{rep.id}</span>
                           <span className={`px-1 py-0.5 border font-bold rounded-[2px] ${verTone}`}>
@@ -570,8 +575,12 @@ export const OverviewView: React.FC = () => {
                             {rep.createdAt} · <AnimatedNumber value={rep.findings.length} /> ustaleń
                           </span>
                         </div>
-                        <div className="font-semibold text-[#202020] truncate">{rep.title}</div>
-                        <div className="text-[11px] text-[#525252] truncate">{rep.summary}</div>
+                        <div className="font-semibold text-[#202020] break-words sm:truncate">
+                          {rep.title}
+                        </div>
+                        <div className="text-[11px] text-[#525252] line-clamp-2 sm:line-clamp-1">
+                          {rep.summary}
+                        </div>
                       </div>
                     </div>
                     <button
@@ -580,7 +589,7 @@ export const OverviewView: React.FC = () => {
                         setSelectedReportId(rep.id);
                         setActiveModule('REPORTS');
                       }}
-                      className="win95-btn-lime px-2.5 py-1 text-[10px] shrink-0"
+                      className="win95-btn-lime px-2.5 py-1.5 sm:py-1 text-[10px] shrink-0 self-start sm:self-center"
                     >
                       <span>Otwórz</span>
                     </button>
@@ -594,7 +603,7 @@ export const OverviewView: React.FC = () => {
         {/* F. AKTYWNOŚĆ SYSTEMU */}
         <Win95Window
           title="AKTYWNOŚĆ SYSTEMU"
-          subtitle="Ostatnie zdarzenia operacyjne i komunikaty"
+          subtitle="Zdarzenia i komunikaty"
           icon={<Win95PixelIcon name="megaphone" size={16} />}
           collapsible
           className="xl:col-span-6 h-full"
@@ -628,30 +637,34 @@ export const OverviewView: React.FC = () => {
                 return (
                   <div
                     key={item.id}
-                    className={`px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs hover:bg-[#F7F9FC] transition-colors ${
+                    className={`px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-[#F7F9FC] transition-colors ${
                       isNew ? 'animate-entry-highlight' : ''
                     }`}
                   >
-                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 min-w-0">
-                      <span className="font-mono text-[10px] text-[#525252] tabular-nums shrink-0">
-                        [{item.timestamp}]
-                      </span>
-                      <span
-                        className={`px-1.5 py-0.5 font-mono text-[10px] font-bold border rounded-[2px] shrink-0 ${badgeCls}`}
-                      >
-                        {item.tag}
-                      </span>
-                      <span className="font-semibold text-[#1B365D] truncate max-w-[140px] shrink-0">
-                        {item.title}:
-                      </span>
-                      <span className="text-[#303030] truncate">{item.message}</span>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <span className="font-mono text-[10px] text-[#525252] tabular-nums shrink-0">
+                          [{item.timestamp}]
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.5 font-mono text-[10px] font-bold border rounded-[2px] shrink-0 ${badgeCls}`}
+                        >
+                          {item.tag}
+                        </span>
+                        <span className="font-semibold text-[#1B365D] truncate min-w-0">
+                          {item.title}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#303030] leading-snug line-clamp-2 sm:line-clamp-1">
+                        {item.message}
+                      </div>
                     </div>
 
                     {item.targetModule && (
                       <button
                         type="button"
                         onClick={() => setActiveModule(item.targetModule!)}
-                        className="win95-btn px-2 py-0.5 text-[10px] shrink-0"
+                        className="win95-btn px-2 py-1 text-[10px] shrink-0 self-start sm:self-center"
                       >
                         Przejdź
                       </button>

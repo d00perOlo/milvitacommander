@@ -176,7 +176,7 @@ export const CommandCenterView: React.FC = () => {
               onChange={(e) => setCommandInput(e.target.value)}
               placeholder="Wpisz polecenie w języku naturalnym (np. Przeanalizuj rentowność MILVITA LIGHT 12H)..."
               aria-label="Polecenie do Orkiestratora"
-              className="win95-sunken flex-1 px-2.5 py-1.5 text-xs sm:text-sm text-[#202020] placeholder-[#707070] focus:outline-none"
+              className="win95-sunken flex-1 min-w-0 w-full px-2.5 py-1.5 text-xs sm:text-sm text-[#202020] placeholder-[#707070] focus:outline-none"
             />
 
             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -271,7 +271,7 @@ export const CommandCenterView: React.FC = () => {
                   type="button"
                   onClick={() => handleRunPreset(item.command)}
                   title={item.tag}
-                  className="win95-btn px-2 py-0.5 text-[11px] text-[#1B365D] font-medium"
+                  className="win95-btn px-2 py-1 sm:py-0.5 text-[11px] text-[#1B365D] font-medium text-left max-w-full whitespace-normal sm:whitespace-nowrap"
                 >
                   {item.command}
                 </button>
@@ -306,10 +306,10 @@ export const CommandCenterView: React.FC = () => {
 
       {/* Error Alert if Execution Failed */}
       {activeExecution.status === 'FAILED' && activeExecution.errorMessage && (
-        <div className="win95-window border-[#C83B35] bg-[#FDF2F2] p-3 flex items-start justify-between gap-3">
-          <div className="flex items-start gap-2.5">
+        <div className="win95-window border-[#C83B35] bg-[#FDF2F2] p-3 flex flex-col sm:flex-row items-start justify-between gap-2.5">
+          <div className="flex items-start gap-2.5 min-w-0">
             <AlertTriangle className="w-5 h-5 text-[#C83B35] shrink-0 mt-0.5" />
-            <div>
+            <div className="min-w-0">
               <div className="text-xs font-bold text-[#C83B35]">
                 AWARIA WYKONANIA · {activeExecution.executionId || 'BRAK ID'}
               </div>
@@ -319,7 +319,7 @@ export const CommandCenterView: React.FC = () => {
           <button
             type="button"
             onClick={() => handleExecute()}
-            className="win95-btn px-3 py-1 text-xs shrink-0"
+            className="win95-btn px-3 py-1.5 sm:py-1 text-xs shrink-0 self-start sm:self-center"
           >
             Ponów
           </button>
@@ -641,7 +641,7 @@ export const CommandCenterView: React.FC = () => {
                 </div>
 
                 {latestArchiveReport && (
-                  <div className="p-2.5 border border-[#C8C8C8] bg-[#FCFCFC] rounded-[2px] flex items-center justify-between gap-2 text-xs">
+                  <div className="p-2.5 border border-[#C8C8C8] bg-[#FCFCFC] rounded-[2px] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                     <div className="min-w-0">
                       <div className="text-[10px] font-mono text-[#525252]">
                         OSTATNI RAPORT W ARCHIWUM · {latestArchiveReport.id}
@@ -656,7 +656,7 @@ export const CommandCenterView: React.FC = () => {
                         setSelectedReportId(latestArchiveReport.id);
                         setActiveModule('REPORTS');
                       }}
-                      className="win95-btn px-2.5 py-1 text-[10px] shrink-0"
+                      className="win95-btn px-2.5 py-1 text-[10px] shrink-0 self-start sm:self-center"
                     >
                       Otwórz
                     </button>

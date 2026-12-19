@@ -1,18 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CornerDownLeft, Search, X } from 'lucide-react';
+import { Bot, Clock, CornerDownLeft, FileBarChart2, Search, Terminal, X } from 'lucide-react';
+import { MODULE_BY_ID, MODULE_REGISTRY } from '../../config/moduleRegistry';
+import { MODULE_STATUS_LABELS_PL, NAV_SECTION_BY_ID } from '../../config/navigation';
 import { useCommander } from '../../context/CommanderContext';
 import { SAMPLE_COMMANDS } from '../../data/scenarios';
-import { AgentId, ModuleId } from '../../types/milvita';
+import { useNavigation } from '../../hooks/useNavigation';
+import type { ModuleId } from '../../types/milvita';
 import {
   PL_AGENT_STATUS_LABELS,
   PL_EXECUTION_STATUS_LABELS,
   PL_VERIFICATION_STATUS_LABELS,
 } from '../../utils/labelsPl';
-import { NAV_ITEMS } from '../layout/navConfig';
-import { IconTile, Win95IconName, Win95PixelIcon } from './Win95PixelIcon';
 
-const PALETTE_RECENT_STORAGE_KEY = 'milvita_palette_recent_v1';
-const MAX_RECENT_ITEMS = 5;
+const PALETTE_RECENT_STORAGE_KEY = 'milvita_palette_recent_v2';
+const MAX_RECENT_ITEMS = 6;
 
 interface StoredRecentItem {
   kind: 'MODULE' | 'AGENT' | 'REPORT' | 'EXECUTION' | 'COMMAND';
@@ -29,7 +30,8 @@ interface PaletteItem {
   statusText?: string;
   statusTone?: 'GREEN' | 'BLUE' | 'AMBER' | 'RED' | 'NEUTRAL';
   hint: string;
-  iconName: Win95IconName;
+  icon: React.ComponentType<{ className?: string }>;
+  score?: number;
   onSelect: () => void;
 }
 
@@ -68,7 +70,7 @@ function writeRecentStorage(items: StoredRecentItem[]): void {
   try {
     localStorage.setItem(PALETTE_RECENT_STORAGE_KEY, JSON.stringify(items.slice(0, MAX_RECENT_ITEMS)));
   } catch {
-    // Ignore storage errors (private mode / quota)
+    // Ignore storage quota or private mode errors
   }
 }
 
@@ -88,27 +90,36 @@ function statusToneFromExec(status: string): PaletteItem['statusTone'] {
   return 'NEUTRAL';
 }
 
-function getAgentIcon(agentId: AgentId): Win95IconName {
-  switch (agentId) {
-    case 'PRODUCT_AGENT':
-      return 'folder_open';
-    case 'CFO_AGENT':
-      return 'calculator';
-    case 'SUPPLIER_AGENT':
-      return 'briefcase';
-    case 'COMPLIANCE_AGENT':
-      return 'doc_search';
-    case 'MARKET_AGENT':
-      return 'globe';
-    case 'SALES_AGENT':
-      return 'inbox_globe';
-    case 'PZP_MON_AGENT':
-      return 'phone';
-    case 'AUDITOR_AGENT':
-      return 'gear_box';
-    default:
-      return 'network_pcs';
-  }
+function statusToneFromModule(status: string): PaletteItem['statusTone'] {
+  if (status === 'LIVE') return 'GREEN';
+  if (status === 'LOCAL') return 'BLUE';
+  if (status === 'DEMO') return 'AMBER';
+  if (status === 'ERROR') return 'RED';
+  return 'NEUTRAL';
+}
+
+function scoreModuleMatch(
+  normalizedQuery: string,
+  mod: (typeof MODULE_REGISTRY)[number],
+  sectionLabel: string
+): number {
+  if (!normalizedQuery) return 0;
+  const labelNorm = normalizePl(mod.label);
+  const sectionNorm = normalizePl(sectionLabel);
+  const keywordsNorm = mod.keywords.map((k) => normalizePl(k));
+  const descNorm = normalizePl(mod.description);
+  const idNorm = normalizePl(mod.id);
+
+  if (labelNorm === normalizedQuery) return 120;
+  if (keywordsNorm.some((kw) => kw === normalizedQuery)) return 110;
+  if (labelNorm.startsWith(normalizedQuery)) return 95;
+  if (keywordsNorm.some((kw) => kw.startsWith(normalizedQuery))) return 85;
+  if (labelNorm.includes(normalizedQuery)) return 75;
+  if (keywordsNorm.some((kw) => kw.includes(normalizedQuery))) return 65;
+  if (sectionNorm.includes(normalizedQuery)) return 50;
+  if (idNorm.includes(normalizedQuery)) return 40;
+  if (descNorm.includes(normalizedQuery)) return 30;
+  return 0;
 }
 
 interface CommandPaletteProps {
@@ -126,13 +137,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     agents,
     reports,
     executionHistory,
-    setActiveModule,
     openAgentDetail,
     setSelectedReportId,
     setSelectedExecutionId,
     executeCommand,
     setGlobalSearch,
   } = useCommander();
+
+  const { navigateToModule, recentModuleIds } = useNavigation();
 
   const [query, setQuery] = useState(initialQuery);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -143,7 +155,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const optionRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  // Restore focus on close & capture focus on open
+  // Capture focus on open & reset query
   useEffect(() => {
     if (open) {
       previousFocusRef.current = document.activeElement as HTMLElement | null;
@@ -192,17 +204,27 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   );
 
   const buildModuleItem = useCallback(
-    (mod: (typeof NAV_ITEMS)[number], section: PaletteItem['section']): PaletteItem => ({
-      id: `${section}-mod-${mod.id}`,
-      section,
-      title: mod.label,
-      subtitle: 'Moduł systemu MILVITA',
-      hint: 'MODUŁ',
-      iconName: mod.iconName,
-      recentEntry: { kind: 'MODULE', refId: mod.id, label: mod.label },
-      onSelect: () => setActiveModule(mod.id as ModuleId),
-    }),
-    [setActiveModule]
+    (
+      mod: (typeof MODULE_REGISTRY)[number],
+      section: PaletteItem['section'],
+      score?: number
+    ): PaletteItem => {
+      const parentLabel = NAV_SECTION_BY_ID[mod.category]?.label ?? mod.category;
+      return {
+        id: `${section}-mod-${mod.id}`,
+        section,
+        title: mod.label,
+        subtitle: `${parentLabel} · ${mod.description}`,
+        statusText: MODULE_STATUS_LABELS_PL[mod.status],
+        statusTone: statusToneFromModule(mod.status),
+        hint: parentLabel,
+        icon: mod.icon,
+        score,
+        recentEntry: { kind: 'MODULE', refId: mod.id, label: mod.label },
+        onSelect: () => navigateToModule(mod.id as ModuleId),
+      };
+    },
+    [navigateToModule]
   );
 
   const normalizedQuery = useMemo(() => normalizePl(query), [query]);
@@ -212,10 +234,24 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const items: PaletteItem[] = [];
 
     if (!normalizedQuery) {
-      // Empty phrase: Recent + Module shortcuts + Sample commands
+      // Combine recently visited modules from navigation + recent stored actions
+      const seenRecentKeys = new Set<string>();
+
+      recentModuleIds.forEach((modId) => {
+        const mod = MODULE_BY_ID[modId];
+        if (mod) {
+          seenRecentKeys.add(`MODULE:${mod.id}`);
+          items.push(buildModuleItem(mod, 'RECENT'));
+        }
+      });
+
       recentStored.forEach((rec) => {
+        const key = `${rec.kind}:${rec.refId}`;
+        if (seenRecentKeys.has(key)) return;
+        seenRecentKeys.add(key);
+
         if (rec.kind === 'MODULE') {
-          const mod = NAV_ITEMS.find((m) => m.id === rec.refId);
+          const mod = MODULE_BY_ID[rec.refId as ModuleId];
           if (mod) items.push(buildModuleItem(mod, 'RECENT'));
         } else if (rec.kind === 'AGENT') {
           const ag = agents.find((a) => a.id === rec.refId);
@@ -228,7 +264,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               statusText: PL_AGENT_STATUS_LABELS[ag.status],
               statusTone: statusToneFromAgent(ag.status),
               hint: ag.code,
-              iconName: getAgentIcon(ag.id),
+              icon: Bot,
               recentEntry: rec,
               onSelect: () => openAgentDetail(ag.id),
             });
@@ -244,11 +280,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               statusText: PL_VERIFICATION_STATUS_LABELS[rep.verificationStatus],
               statusTone: rep.verificationStatus === 'VERIFIED' ? 'GREEN' : 'AMBER',
               hint: 'RAPORT',
-              iconName: 'doc_chart',
+              icon: FileBarChart2,
               recentEntry: rec,
               onSelect: () => {
                 setSelectedReportId(rep.id);
-                setActiveModule('REPORTS');
+                navigateToModule('REPORTS');
               },
             });
           }
@@ -263,11 +299,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               statusText: PL_EXECUTION_STATUS_LABELS[ex.status],
               statusTone: statusToneFromExec(ex.status),
               hint: 'WYKONANIE',
-              iconName: 'clock',
+              icon: Clock,
               recentEntry: rec,
               onSelect: () => {
                 setSelectedExecutionId(ex.id);
-                setActiveModule('EXECUTION_HISTORY');
+                navigateToModule('EXECUTION_HISTORY');
               },
             });
           }
@@ -276,19 +312,20 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             id: `RECENT-cmd-${rec.refId}`,
             section: 'RECENT',
             title: rec.label,
-            subtitle: 'Uruchom w Centrum Dowodzenia',
+            subtitle: 'Uruchom w Centrum poleceń',
             hint: 'WYKONAJ',
-            iconName: 'workstation',
+            icon: Terminal,
             recentEntry: rec,
             onSelect: () => {
-              setActiveModule('COMMAND_CENTER');
+              navigateToModule('COMMAND_CENTER');
               void executeCommand(rec.label);
             },
           });
         }
       });
 
-      NAV_ITEMS.forEach((mod) => {
+      // All 59 centralized modules
+      MODULE_REGISTRY.forEach((mod) => {
         items.push(buildModuleItem(mod, 'MODULES'));
       });
 
@@ -299,10 +336,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           title: sc.command,
           subtitle: sc.tag,
           hint: 'WYKONAJ',
-          iconName: 'workstation',
+          icon: Terminal,
           recentEntry: { kind: 'COMMAND', refId: sc.id, label: sc.command },
           onSelect: () => {
-            setActiveModule('COMMAND_CENTER');
+            navigateToModule('COMMAND_CENTER');
             void executeCommand(sc.command);
           },
         });
@@ -315,18 +352,24 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       };
     }
 
-    // 1. MODUŁY (all 16)
-    NAV_ITEMS.forEach((mod) => {
-      const hay = normalizePl(`${mod.label} ${mod.keywords} ${mod.id}`);
-      if (hay.includes(normalizedQuery)) {
-        items.push(buildModuleItem(mod, 'MODULES'));
+    // 1. MODUŁY (scored search across all 59 modules & Polish synonyms)
+    const matchedModules: PaletteItem[] = [];
+    MODULE_REGISTRY.forEach((mod) => {
+      const sectionLabel = NAV_SECTION_BY_ID[mod.category]?.label ?? mod.category;
+      const score = scoreModuleMatch(normalizedQuery, mod, sectionLabel);
+      if (score > 0) {
+        matchedModules.push(buildModuleItem(mod, 'MODULES', score));
       }
     });
+    matchedModules.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    items.push(...matchedModules);
 
-    // 2. AGENCI (8)
+    // 2. AGENCI
     agents.forEach((ag) => {
       const statusLabel = PL_AGENT_STATUS_LABELS[ag.status];
-      const hay = normalizePl(`${ag.name} ${ag.code} ${ag.specialization} ${statusLabel} ${ag.currentTask ?? ''}`);
+      const hay = normalizePl(
+        `${ag.name} ${ag.code} ${ag.specialization} ${statusLabel} ${ag.currentTask ?? ''}`
+      );
       if (hay.includes(normalizedQuery)) {
         items.push({
           id: `AGENTS-${ag.id}`,
@@ -336,7 +379,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           statusText: statusLabel,
           statusTone: statusToneFromAgent(ag.status),
           hint: ag.code,
-          iconName: getAgentIcon(ag.id),
+          icon: Bot,
           recentEntry: { kind: 'AGENT', refId: ag.id, label: ag.name },
           onSelect: () => openAgentDetail(ag.id),
         });
@@ -361,11 +404,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               ? 'RED'
               : 'AMBER',
           hint: rep.id,
-          iconName: 'doc_chart',
+          icon: FileBarChart2,
           recentEntry: { kind: 'REPORT', refId: rep.id, label: rep.title },
           onSelect: () => {
             setSelectedReportId(rep.id);
-            setActiveModule('REPORTS');
+            navigateToModule('REPORTS');
           },
         });
       }
@@ -384,17 +427,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           statusText: stLabel,
           statusTone: statusToneFromExec(ex.status),
           hint: ex.id,
-          iconName: 'clock',
+          icon: Clock,
           recentEntry: { kind: 'EXECUTION', refId: ex.id, label: ex.command },
           onSelect: () => {
             setSelectedExecutionId(ex.id);
-            setActiveModule('EXECUTION_HISTORY');
+            navigateToModule('EXECUTION_HISTORY');
           },
         });
       }
     });
 
-    // 5. POLECENIA (SAMPLE_COMMANDS + custom run option)
+    // 5. POLECENIA
     SAMPLE_COMMANDS.forEach((sc) => {
       const hay = normalizePl(`${sc.command} ${sc.tag}`);
       if (hay.includes(normalizedQuery)) {
@@ -404,10 +447,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           title: sc.command,
           subtitle: sc.tag,
           hint: 'WYKONAJ',
-          iconName: 'workstation',
+          icon: Terminal,
           recentEntry: { kind: 'COMMAND', refId: sc.id, label: sc.command },
           onSelect: () => {
-            setActiveModule('COMMAND_CENTER');
+            navigateToModule('COMMAND_CENTER');
             void executeCommand(sc.command);
           },
         });
@@ -417,19 +460,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const standardMatchesCount = items.length;
 
     items.push({
-      id: `COMMANDS-custom`,
+      id: 'COMMANDS-custom',
       section: 'COMMANDS',
       title: `Uruchom jako polecenie: „${trimmedQuery}”`,
-      subtitle: 'Wyślij bezpośrednio do Orkiestratora i przejdź do Centrum Dowodzenia',
+      subtitle: 'Wyślij bezpośrednio do Orkiestratora i przejdź do Centrum poleceń',
       hint: 'ENTER',
-      iconName: 'workstation',
+      icon: Terminal,
       recentEntry: {
         kind: 'COMMAND',
         refId: `custom:${normalizePl(trimmedQuery)}`,
         label: trimmedQuery,
       },
       onSelect: () => {
-        setActiveModule('COMMAND_CENTER');
+        navigateToModule('COMMAND_CENTER');
         void executeCommand(trimmedQuery);
       },
     });
@@ -442,6 +485,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   }, [
     normalizedQuery,
     trimmedQuery,
+    recentModuleIds,
     recentStored,
     agents,
     reports,
@@ -449,12 +493,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     buildModuleItem,
     openAgentDetail,
     setSelectedReportId,
-    setActiveModule,
+    navigateToModule,
     setSelectedExecutionId,
     executeCommand,
   ]);
 
-  // Clamp activeIndex when filtered list shrinks
   useEffect(() => {
     setActiveIndex(0);
   }, [normalizedQuery, open]);
@@ -462,7 +505,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const safeActiveIndex = flatItems.length === 0 ? -1 : Math.min(activeIndex, flatItems.length - 1);
   const activeItem = safeActiveIndex >= 0 ? flatItems[safeActiveIndex] : undefined;
 
-  // Scroll selected item into view while respecting prefers-reduced-motion
   useEffect(() => {
     if (!open || !activeItem) return;
     const el = optionRefs.current[activeItem.id];
@@ -474,7 +516,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     el.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
   }, [open, activeItem]);
 
-  // Focus trap + Escape + Arrow navigation inside modal
   const handleDialogKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -553,13 +594,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       case 'GREEN':
         return 'bg-[#E6F4EA] text-[#16803C] border-[#16803C]';
       case 'BLUE':
-        return 'bg-[#EBF3FA] text-[#235789] border-[#3478B8]';
+        return 'bg-[#EBF3FA] text-[#1B365D] border-[#3478B8]';
       case 'AMBER':
         return 'bg-[#FDF5E6] text-[#946300] border-[#D99B20]';
       case 'RED':
         return 'bg-[#FBEAEA] text-[#C83B35] border-[#C83B35]';
       default:
-        return 'bg-[#EAEAEA] text-[#404040] border-[#A8A8A8]';
+        return 'bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]';
     }
   };
 
@@ -567,7 +608,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/45 flex items-start justify-center p-0 sm:pt-[9vh] sm:px-4"
+      className="fixed inset-0 z-50 bg-black/45 flex items-start justify-center p-1.5 sm:pt-[8vh] sm:px-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
@@ -578,14 +619,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         aria-modal="true"
         aria-labelledby="command-palette-title"
         onKeyDown={handleDialogKeyDown}
-        className="win95-window w-full sm:max-w-2xl max-h-[88vh] sm:max-h-[78vh] flex flex-col rounded-none sm:rounded-[3px]"
+        className="win95-window w-full sm:max-w-2xl max-h-[92dvh] sm:max-h-[78vh] flex flex-col rounded-[3px]"
       >
-        {/* Windows 95 Titlebar */}
         <div className="win95-titlebar px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <Win95PixelIcon name="doc_search" size={16} />
+            <Search className="w-4 h-4 text-[#84CC16] shrink-0" aria-hidden="true" />
             <h2 id="command-palette-title" className="text-xs sm:text-[13px] font-bold tracking-wide truncate">
-              SZUKAJ I URUCHOM
+              WYSZUKIWARKA GLOBALNA — SZUKAJ I URUCHOM
             </h2>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -598,15 +638,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               aria-label="Zamknij paletę poleceń"
               className="win95-btn px-1.5 py-0.5 text-[10px] text-[#202020]"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {/* Search Input Top Strip */}
         <div className="p-2.5 bg-[#E8E8E8] border-b border-[#B8B8B8] shrink-0">
           <div className="win95-sunken bg-white flex items-center gap-2 px-2.5 py-1.5">
-            <Search className="w-4 h-4 text-[#1B365D] shrink-0" />
+            <Search className="w-4 h-4 text-[#1B365D] shrink-0" aria-hidden="true" />
             <input
               ref={inputRef}
               type="text"
@@ -615,13 +654,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               aria-controls="command-palette-listbox"
               aria-autocomplete="list"
               aria-activedescendant={activeItem ? `palette-opt-${activeItem.id}` : undefined}
-              aria-label="Wpisz nazwę modułu, agenta, raportu lub polecenie"
+              aria-label="Szukaj modułu, synonimu, agenta, raportu lub wpisz polecenie"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
                 setGlobalSearch(e.target.value);
               }}
-              placeholder="Szukaj modułu, agenta, raportu, wykonania lub wpisz polecenie..."
+              placeholder="Szukaj modułu (np. SKU, BOM, Marża, PZP, HACCP, Make, Supabase, CRM)..."
               className="w-full bg-transparent text-xs sm:text-sm text-[#202020] placeholder-[#707070] focus:outline-none"
             />
             {query && (
@@ -640,18 +679,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           </div>
         </div>
 
-        {/* Empty-results helper notice while preserving Enter-to-run option */}
         {normalizedQuery && !hasStandardMatches && (
           <div className="px-3 py-2 bg-[#FFFDF5] border-b border-[#D99B20] text-xs text-[#7A5200] font-medium shrink-0">
             Brak wyników. Naciśnij Enter, aby uruchomić jako polecenie.
           </div>
         )}
 
-        {/* Grouped Listbox */}
         <div
           id="command-palette-listbox"
           role="listbox"
-          aria-label="Wyniki palety poleceń"
+          aria-label="Wyniki wyszukiwania globalnego"
           className="flex-1 overflow-y-auto bg-white p-1.5 space-y-2"
         >
           {groupedSections.map((group) => (
@@ -665,6 +702,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 runningFlatIndex += 1;
                 const idx = runningFlatIndex;
                 const isSelected = idx === safeActiveIndex;
+                const ItemIcon = item.icon;
 
                 return (
                   <button
@@ -679,14 +717,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     aria-selected={isSelected}
                     onMouseEnter={() => setActiveIndex(idx)}
                     onClick={() => runSelection(item)}
-                    className={`w-full text-left px-2 py-1.5 rounded-[2px] flex items-center justify-between gap-2.5 text-xs transition-colors cursor-pointer ${
+                    className={`w-full text-left px-2 py-2 sm:py-1.5 rounded-[2px] flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-[#1B365D] text-white'
                         : 'bg-white text-[#202020] hover:bg-[#F2F6FA]'
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <IconTile name={item.iconName} size={14} active={isSelected} />
+                      <div
+                        className={`w-6 h-6 rounded-[2px] border flex items-center justify-center shrink-0 ${
+                          isSelected
+                            ? 'bg-[#122643] border-[#4A74B0] text-[#84CC16]'
+                            : 'bg-[#EFEFEF] border-[#C8C8C8] text-[#1B365D]'
+                        }`}
+                      >
+                        <ItemIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                      </div>
                       <div className="min-w-0">
                         <div className="font-semibold truncate">{item.title}</div>
                         {item.subtitle && (
@@ -704,7 +750,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     <div className="flex items-center gap-1.5 shrink-0">
                       {item.statusText && (
                         <span
-                          className={`px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-[2px] ${
+                          className={`hidden min-[420px]:inline-flex px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-[2px] whitespace-nowrap ${
                             isSelected
                               ? 'bg-[#122643] text-[#84CC16] border-[#4A74B0]'
                               : toneBadgeClass(item.statusTone)
@@ -714,7 +760,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         </span>
                       )}
                       <span
-                        className={`px-1.5 py-0.5 text-[10px] font-mono rounded-[2px] border ${
+                        className={`px-1.5 py-0.5 text-[10px] font-mono rounded-[2px] border whitespace-nowrap ${
                           isSelected
                             ? 'bg-[#84CC16] text-[#172604] border-[#3F6212] font-bold'
                             : 'bg-[#F0F0F0] text-[#525252] border-[#C8C8C8]'
@@ -730,17 +776,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           ))}
         </div>
 
-        {/* Footer keyboard hints */}
         <div className="px-2.5 py-1.5 bg-[#E8E8E8] border-t border-[#B8B8B8] flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#525252] shrink-0">
           <div className="flex items-center gap-3">
             <span>↑/↓ Wybierz</span>
             <span className="inline-flex items-center gap-1">
-              <CornerDownLeft className="w-3 h-3" />
+              <CornerDownLeft className="w-3 h-3" aria-hidden="true" />
               Enter Otwórz / Wykonaj
             </span>
             <span>Esc Zamknij</span>
           </div>
-          <span className="text-[#1B365D] font-semibold">MILVITA COMMANDER</span>
+          <span className="text-[#1B365D] font-semibold">
+            {MODULE_REGISTRY.length} MODUŁÓW · MILVITA COMMANDER
+          </span>
         </div>
       </div>
     </div>
@@ -748,9 +795,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 };
 
 const SECTION_TITLES: Record<PaletteItem['section'], string> = {
-  RECENT: 'OSTATNIO UŻYWANE',
-  MODULES: 'MODUŁY',
-  AGENTS: 'AGENCI',
+  RECENT: 'OSTATNIO ODWIEDZANE',
+  MODULES: 'MODUŁY SYSTEMU',
+  AGENTS: 'AGENCI AI',
   REPORTS: 'RAPORTY',
   EXECUTIONS: 'WYKONANIA',
   COMMANDS: 'POLECENIA',

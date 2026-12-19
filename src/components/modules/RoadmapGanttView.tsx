@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  BarChart3,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -9,6 +10,7 @@ import {
   Download,
   ExternalLink,
   GitBranch,
+  PieChart,
   PlusSquare,
   RotateCcw,
   Search,
@@ -129,6 +131,8 @@ export const RoadmapGanttView: React.FC = () => {
   });
   const [selectedId, setSelectedId] = useState<string>('P0-1');
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [hoveredPhase, setHoveredPhase] = useState<RoadmapPhaseId | null>(null);
+  const [chartMode, setChartMode] = useState<'COLUMN' | 'PIE'>('COLUMN');
   const [dragState, setDragState] = useState<DragState | null>(null);
   const [pushedTaskId, setPushedTaskId] = useState<string | null>(null);
 
@@ -266,10 +270,19 @@ export const RoadmapGanttView: React.FC = () => {
   }, [items, conflictMap]);
 
   const phaseSummary = useMemo(() => {
-    const result: Record<RoadmapPhaseId, { count: number; progress: number }> = {
-      P0: { count: 0, progress: 0 },
-      P1: { count: 0, progress: 0 },
-      P2: { count: 0, progress: 0 },
+    const emptyEntry = {
+      count: 0,
+      workCount: 0,
+      doneCount: 0,
+      inProgressCount: 0,
+      blockedCount: 0,
+      plannedCount: 0,
+      progress: 0,
+    };
+    const result: Record<RoadmapPhaseId, typeof emptyEntry> = {
+      P0: { ...emptyEntry },
+      P1: { ...emptyEntry },
+      P2: { ...emptyEntry },
     };
     for (const p of ROADMAP_PHASES) {
       const workTasks = items.filter((i) => i.phase === p.id && !i.isMilestone);
@@ -278,7 +291,15 @@ export const RoadmapGanttView: React.FC = () => {
         workTasks.length > 0
           ? Math.round(workTasks.reduce((acc, t) => acc + t.progress, 0) / workTasks.length)
           : 0;
-      result[p.id] = { count: allPhaseTasks.length, progress: avg };
+      result[p.id] = {
+        count: allPhaseTasks.length,
+        workCount: workTasks.length,
+        doneCount: workTasks.filter((t) => t.status === 'DONE').length,
+        inProgressCount: workTasks.filter((t) => t.status === 'IN_PROGRESS').length,
+        blockedCount: workTasks.filter((t) => t.status === 'BLOCKED').length,
+        plannedCount: workTasks.filter((t) => t.status === 'PLANNED').length,
+        progress: avg,
+      };
     }
     return result;
   }, [items]);
@@ -517,88 +538,540 @@ export const RoadmapGanttView: React.FC = () => {
         {/* Interactive Timeline Controls */}
         <div className="win95-sunken bg-[#F4F4F4] p-2.5 flex flex-wrap items-center gap-2">
           <select
-              value={integrationFilter}
-              onChange={(e) => setIntegrationFilter(e.target.value as 'ALL' | RoadmapIntegrationTag)}
-              aria-label="Filtr systemu docelowego"
-              className="win95-sunken px-2 py-1 text-xs"
-            >
-              <option value="ALL">Wszystkie systemy</option>
-              {(Object.keys(INTEGRATION_LABELS_PL) as RoadmapIntegrationTag[]).map((key) => (
-                <option key={key} value={key}>
-                  {INTEGRATION_LABELS_PL[key]}
-                </option>
-              ))}
-            </select>
+            value={integrationFilter}
+            onChange={(e) => setIntegrationFilter(e.target.value as 'ALL' | RoadmapIntegrationTag)}
+            aria-label="Filtr systemu docelowego"
+            className="win95-sunken px-2 py-1.5 sm:py-1 text-xs w-full sm:w-auto min-w-0"
+          >
+            <option value="ALL">Wszystkie systemy</option>
+            {(Object.keys(INTEGRATION_LABELS_PL) as RoadmapIntegrationTag[]).map((key) => (
+              <option key={key} value={key}>
+                {INTEGRATION_LABELS_PL[key]}
+              </option>
+            ))}
+          </select>
 
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as 'ALL' | RoadmapTaskStatus)}
+            aria-label="Filtr statusu zadania"
+            className="win95-sunken px-2 py-1.5 sm:py-1 text-xs w-full sm:w-auto min-w-0"
+          >
+            <option value="ALL">Wszystkie statusy</option>
+            {(Object.keys(ROADMAP_STATUS_LABELS_PL) as RoadmapTaskStatus[]).map((st) => (
+              <option key={st} value={st}>
+                {ROADMAP_STATUS_LABELS_PL[st]}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={() => setShowDependencies((v) => !v)}
+            aria-pressed={showDependencies}
+            className={`px-2.5 py-1.5 sm:py-1 text-[11px] font-semibold rounded-[2px] border inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+              showDependencies
+                ? 'bg-[#EBF3FA] text-[#1B365D] border-[#3478B8]'
+                : 'bg-[#E6E6E6] text-[#404040] border-[#808080]'
+            }`}
+          >
+            <GitBranch className="w-3 h-3" />
+            <span>Zależności</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setHighlightCritical((v) => !v)}
+            aria-pressed={highlightCritical}
+            className={`px-2.5 py-1.5 sm:py-1 text-[11px] font-semibold rounded-[2px] border cursor-pointer whitespace-nowrap ${
+              highlightCritical
+                ? 'bg-[#FDF5E6] text-[#946300] border-[#D99B20]'
+                : 'bg-[#E6E6E6] text-[#404040] border-[#808080]'
+            }`}
+          >
+            Ścieżka krytyczna
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCompactScale((v) => !v)}
+            className="win95-btn px-2.5 py-1.5 sm:py-1 text-[11px] whitespace-nowrap"
+          >
+            <span>{compactScale ? 'Skala: Kompakt' : 'Skala: Szeroka'}</span>
+          </button>
+
+          <div className="flex items-center gap-1.5 text-xs w-full sm:w-auto sm:ml-auto">
+            <label
+              htmlFor="roadmap-current-week"
+              className="font-mono text-[11px] text-[#404040] whitespace-nowrap shrink-0"
+            >
+              Tydzień:
+            </label>
             <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as 'ALL' | RoadmapTaskStatus)}
-              aria-label="Filtr statusu zadania"
-              className="win95-sunken px-2 py-1 text-xs"
+              id="roadmap-current-week"
+              value={currentWeek}
+              onChange={(e) => setCurrentWeek(Number(e.target.value))}
+              className="win95-sunken px-2 py-1.5 sm:py-1 text-[11px] font-mono font-bold text-[#1B365D] flex-1 sm:flex-initial min-w-0"
             >
-              <option value="ALL">Wszystkie statusy</option>
-              {(Object.keys(ROADMAP_STATUS_LABELS_PL) as RoadmapTaskStatus[]).map((st) => (
-                <option key={st} value={st}>
-                  {ROADMAP_STATUS_LABELS_PL[st]}
+              {ROADMAP_WEEK_LABELS.map((w) => (
+                <option key={w.week} value={w.week}>
+                  {w.short} ({w.sprint})
                 </option>
               ))}
             </select>
+          </div>
+        </div>
+      </Win95Window>
 
+      {/* Wykres kolumnowy / kołowy zaawansowania faz P0, P1, P2 */}
+      <Win95Window
+        title="ZAAWANSOWANIE FAZ WDROŻENIA — WYKRES P0 / P1 / P2"
+        subtitle="Procent realizacji zadań roboczych na żywo · kliknij fazę, aby przefiltrować Gantta"
+        icon={<Win95PixelIcon name="doc_chart" size={16} />}
+        headerRight={
+          <div className="flex items-center gap-1" role="group" aria-label="Typ wykresu zaawansowania faz">
             <button
               type="button"
-              onClick={() => setShowDependencies((v) => !v)}
-              aria-pressed={showDependencies}
-              className={`px-2.5 py-1 text-[11px] font-semibold rounded-[2px] border inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-                showDependencies
-                  ? 'bg-[#EBF3FA] text-[#1B365D] border-[#3478B8]'
-                  : 'bg-[#E6E6E6] text-[#404040] border-[#808080]'
+              onClick={() => setChartMode('COLUMN')}
+              aria-pressed={chartMode === 'COLUMN'}
+              className={`px-2 py-0.5 text-[11px] font-semibold rounded-[2px] border inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                chartMode === 'COLUMN'
+                  ? 'bg-[#84CC16] text-[#0F1F05] border-[#172604]'
+                  : 'bg-[#E6E6E6] text-[#202020] border-[#808080] hover:bg-white'
               }`}
             >
-              <GitBranch className="w-3 h-3" />
-              <span>Zależności</span>
+              <BarChart3 className="w-3 h-3" />
+              <span>Kolumnowy</span>
             </button>
-
             <button
               type="button"
-              onClick={() => setHighlightCritical((v) => !v)}
-              aria-pressed={highlightCritical}
-              className={`px-2.5 py-1 text-[11px] font-semibold rounded-[2px] border cursor-pointer whitespace-nowrap ${
-                highlightCritical
-                  ? 'bg-[#FDF5E6] text-[#946300] border-[#D99B20]'
-                  : 'bg-[#E6E6E6] text-[#404040] border-[#808080]'
+              onClick={() => setChartMode('PIE')}
+              aria-pressed={chartMode === 'PIE'}
+              className={`px-2 py-0.5 text-[11px] font-semibold rounded-[2px] border inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                chartMode === 'PIE'
+                  ? 'bg-[#84CC16] text-[#0F1F05] border-[#172604]'
+                  : 'bg-[#E6E6E6] text-[#202020] border-[#808080] hover:bg-white'
               }`}
             >
-              Ścieżka krytyczna
+              <PieChart className="w-3 h-3" />
+              <span>Kołowy</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => setCompactScale((v) => !v)}
-              className="win95-btn px-2.5 py-1 text-[11px] whitespace-nowrap"
-            >
-              <span>{compactScale ? 'Skala: Kompakt' : 'Skala: Szeroka'}</span>
-            </button>
-
-            <div className="flex items-center gap-1.5 text-xs ml-auto">
-              <label
-                htmlFor="roadmap-current-week"
-                className="font-mono text-[11px] text-[#404040] whitespace-nowrap"
-              >
-                Tydzień:
-              </label>
-              <select
-                id="roadmap-current-week"
-                value={currentWeek}
-                onChange={(e) => setCurrentWeek(Number(e.target.value))}
-                className="win95-sunken px-2 py-1 text-[11px] font-mono font-bold text-[#1B365D]"
-              >
-                {ROADMAP_WEEK_LABELS.map((w) => (
-                  <option key={w.week} value={w.week}>
-                    {w.short} ({w.sprint})
-                  </option>
-                ))}
-              </select>
+          </div>
+        }
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+          {/* Interactive SVG Chart Area */}
+          <div className="lg:col-span-7 win95-sunken bg-white p-3 flex flex-col justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-[11px] font-mono text-[#525252]">
+              <span>
+                {chartMode === 'COLUMN'
+                  ? 'WYKRES KOLUMNOWY (% UKOŃCZENIA FAZY, SKALA 0–100%)'
+                  : 'WYKRES KOŁOWY (% ZAANGAŻOWANIA I REALIZACJI FAZ P0–P2)'}
+              </span>
+              <span className="tabular-nums text-[#1B365D] font-semibold">
+                Średnia planu: {totalProgressPct}%
+              </span>
             </div>
+
+            {chartMode === 'COLUMN' ? (
+              <div className="w-full overflow-x-auto">
+                <svg
+                  viewBox="0 0 540 220"
+                  className="w-full h-auto min-w-[340px] max-h-[235px] select-none"
+                  role="img"
+                  aria-label={`Wykres kolumnowy zaawansowania faz: P0 ${phaseSummary.P0.progress}%, P1 ${phaseSummary.P1.progress}%, P2 ${phaseSummary.P2.progress}%`}
+                >
+                  {/* Plot geometry: x=[54..516], yTop=24, yBottom=168 (height=144) */}
+                  {[0, 25, 50, 75, 100].map((tick) => {
+                    const y = 168 - (tick / 100) * 144;
+                    return (
+                      <g key={tick}>
+                        <line
+                          x1={54}
+                          y1={y}
+                          x2={516}
+                          y2={y}
+                          stroke={tick === 0 ? '#808080' : '#E2E8F0'}
+                          strokeWidth={tick === 0 ? 1.5 : 1}
+                          strokeDasharray={tick === 0 || tick === 100 ? undefined : '3 3'}
+                        />
+                        <text
+                          x={46}
+                          y={y + 3.5}
+                          textAnchor="end"
+                          fill="#525252"
+                          fontSize={10}
+                          fontFamily="IBM Plex Mono, monospace"
+                        >
+                          {tick}%
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {/* Plan average reference line */}
+                  {totalProgressPct > 0 && (
+                    <g>
+                      {(() => {
+                        const avgY = 168 - (totalProgressPct / 100) * 144;
+                        return (
+                          <>
+                            <line
+                              x1={54}
+                              y1={avgY}
+                              x2={516}
+                              y2={avgY}
+                              stroke="#16803C"
+                              strokeWidth={1.25}
+                              strokeDasharray="5 3"
+                            />
+                            <text
+                              x={514}
+                              y={Math.max(12, avgY - 4)}
+                              textAnchor="end"
+                              fill="#16803C"
+                              fontSize={9.5}
+                              fontWeight="700"
+                              fontFamily="IBM Plex Mono, monospace"
+                            >
+                              ŚR. {totalProgressPct}%
+                            </text>
+                          </>
+                        );
+                      })()}
+                    </g>
+                  )}
+
+                  {/* Phase Columns */}
+                  {ROADMAP_PHASES.map((phase, idx) => {
+                    const summary = phaseSummary[phase.id];
+                    const centerX = 132 + idx * 148;
+                    const barWidth = 72;
+                    const barX = centerX - barWidth / 2;
+                    const maxBarHeight = 144;
+                    const filledHeight = (summary.progress / 100) * maxBarHeight;
+                    const filledY = 168 - filledHeight;
+                    const isSelected = phaseFilter === phase.id;
+                    const isHovered = hoveredPhase === phase.id;
+                    const shortTitle =
+                      phase.id === 'P0'
+                        ? 'P0 · Fundament'
+                        : phase.id === 'P1'
+                        ? 'P1 · AI / Make / Shopify'
+                        : 'P2 · Gmail / QA';
+
+                    return (
+                      <g
+                        key={phase.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Filtruj fazę ${phase.code}: postęp ${summary.progress} procent (${summary.doneCount} z ${summary.workCount} zadań ukończonych)`}
+                        aria-pressed={isSelected}
+                        onClick={() =>
+                          setPhaseFilter((prev) => (prev === phase.id ? 'ALL' : phase.id))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setPhaseFilter((prev) => (prev === phase.id ? 'ALL' : phase.id));
+                          }
+                        }}
+                        onMouseEnter={() => setHoveredPhase(phase.id)}
+                        onMouseLeave={() => setHoveredPhase(null)}
+                        className="cursor-pointer outline-none"
+                      >
+                        <title>
+                          {`${phase.code}: ${summary.progress}% (${summary.doneCount}/${summary.workCount} ukończonych, ${phase.targetWeeks})`}
+                        </title>
+
+                        {/* 100% Target Scope Column Track */}
+                        <rect
+                          x={barX}
+                          y={24}
+                          width={barWidth}
+                          height={maxBarHeight}
+                          fill={isSelected ? '#EBF3FA' : isHovered ? '#F1F5F9' : '#F8FAFC'}
+                          stroke={isSelected ? '#1B365D' : isHovered ? '#64748B' : '#CBD5E1'}
+                          strokeWidth={isSelected ? 2 : 1}
+                        />
+
+                        {/* Filled Progress Column */}
+                        {summary.progress > 0 ? (
+                          <>
+                            <rect
+                              x={barX + 1}
+                              y={filledY}
+                              width={barWidth - 2}
+                              height={Math.max(3, filledHeight)}
+                              fill={phase.barColor}
+                              className="transition-all duration-200 motion-reduce:transition-none"
+                            />
+                            {/* Lime completion top accent strip */}
+                            <rect
+                              x={barX + 1}
+                              y={filledY}
+                              width={barWidth - 2}
+                              height={Math.min(4, Math.max(2, filledHeight))}
+                              fill="#84CC16"
+                            />
+                          </>
+                        ) : (
+                          <rect
+                            x={barX + 1}
+                            y={165}
+                            width={barWidth - 2}
+                            height={3}
+                            fill="#CBD5E1"
+                          />
+                        )}
+
+                        {/* Percentage Value Label */}
+                        <text
+                          x={centerX}
+                          y={Math.max(15, summary.progress >= 88 ? filledY + 18 : filledY - 7)}
+                          textAnchor="middle"
+                          fill={summary.progress >= 88 ? '#FFFFFF' : '#1B365D'}
+                          fontSize={13}
+                          fontWeight="700"
+                          fontFamily="IBM Plex Mono, monospace"
+                        >
+                          {summary.progress}%
+                        </text>
+
+                        {/* X-axis Label & Subcaption */}
+                        <text
+                          x={centerX}
+                          y={186}
+                          textAnchor="middle"
+                          fill={isSelected ? '#1B365D' : '#202020'}
+                          fontSize={11}
+                          fontWeight="700"
+                          fontFamily="Public Sans, sans-serif"
+                        >
+                          {shortTitle}
+                        </text>
+                        <text
+                          x={centerX}
+                          y={201}
+                          textAnchor="middle"
+                          fill="#525252"
+                          fontSize={9.5}
+                          fontFamily="IBM Plex Mono, monospace"
+                        >
+                          {`${phase.targetWeeks} · ${summary.doneCount}/${summary.workCount} zad.`}
+                        </text>
+
+                        {/* Selection underline */}
+                        {isSelected && (
+                          <rect
+                            x={barX}
+                            y={208}
+                            width={barWidth}
+                            height={3}
+                            fill="#84CC16"
+                            stroke="#1B365D"
+                            strokeWidth={0.5}
+                          />
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
+            ) : (
+              /* Pie Chart View: 3 interactive proportional pie charts (0–100% per phase) */
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 py-1">
+                {ROADMAP_PHASES.map((phase) => {
+                  const summary = phaseSummary[phase.id];
+                  const isSelected = phaseFilter === phase.id;
+                  const isHovered = hoveredPhase === phase.id;
+                  const radius = 38;
+                  const circumference = 2 * Math.PI * radius;
+                  const dashOffset = circumference * (1 - summary.progress / 100);
+                  const shortTitle =
+                    phase.id === 'P0'
+                      ? 'P0 · Fundament'
+                      : phase.id === 'P1'
+                      ? 'P1 · AI / Make / Shopify'
+                      : 'P2 · Gmail / QA';
+
+                  return (
+                    <button
+                      key={phase.id}
+                      type="button"
+                      onClick={() =>
+                        setPhaseFilter((prev) => (prev === phase.id ? 'ALL' : phase.id))
+                      }
+                      onMouseEnter={() => setHoveredPhase(phase.id)}
+                      onMouseLeave={() => setHoveredPhase(null)}
+                      aria-pressed={isSelected}
+                      className={`p-2.5 border text-center flex flex-col items-center justify-between gap-1.5 cursor-pointer transition-colors motion-reduce:transition-none ${
+                        isSelected
+                          ? 'bg-[#EBF3FA] border-[#1B365D] ring-1 ring-[#1B365D]'
+                          : isHovered
+                          ? 'bg-[#F8FAFC] border-[#64748B]'
+                          : 'bg-[#FAFAFA] border-[#D4D4D4]'
+                      }`}
+                    >
+                      <span className="text-[11px] font-bold text-[#1B365D] leading-tight">
+                        {shortTitle}
+                      </span>
+
+                      <svg
+                        viewBox="0 0 100 100"
+                        className="w-[104px] h-[104px] select-none"
+                        role="img"
+                        aria-label={`Wykres kołowy ${phase.code}: ${summary.progress}% zaawansowania`}
+                      >
+                        <title>
+                          {`${phase.code}: ${summary.progress}% (${summary.doneCount}/${summary.workCount} ukończonych)`}
+                        </title>
+                        {/* Outer pie background track (100% scope) */}
+                        <circle
+                          cx={50}
+                          cy={50}
+                          r={radius}
+                          fill="#FFFFFF"
+                          stroke="#E2E8F0"
+                          strokeWidth={14}
+                        />
+                        {/* Filled pie arc (rotated to start at 12 o'clock) */}
+                        {summary.progress > 0 && (
+                          <circle
+                            cx={50}
+                            cy={50}
+                            r={radius}
+                            fill="none"
+                            stroke={phase.barColor}
+                            strokeWidth={14}
+                            strokeDasharray={circumference}
+                            strokeDashoffset={dashOffset}
+                            transform="rotate(-90 50 50)"
+                            className="transition-all duration-300 motion-reduce:transition-none"
+                          />
+                        )}
+                        {/* Subtle inner border */}
+                        <circle
+                          cx={50}
+                          cy={50}
+                          r={31}
+                          fill="#FFFFFF"
+                          stroke="#CBD5E1"
+                          strokeWidth={1}
+                        />
+                        {/* Center Percentage */}
+                        <text
+                          x={50}
+                          y={50}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          fill="#1B365D"
+                          fontSize={16}
+                          fontWeight="700"
+                          fontFamily="IBM Plex Mono, monospace"
+                        >
+                          {summary.progress}%
+                        </text>
+                      </svg>
+
+                      <div className="text-[10px] font-mono text-[#525252] tabular-nums leading-snug">
+                        <div>{phase.targetWeeks}</div>
+                        <div className="text-[#202020] font-semibold">
+                          {summary.doneCount}/{summary.workCount} ukończone
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Interactive Phase Breakdown Table / Legend */}
+          <div className="lg:col-span-5 win95-sunken bg-[#F4F6F9] p-2.5 flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 border-b border-[#D6DCE5] pb-1.5">
+              <span className="text-[11px] font-mono font-bold text-[#1B365D]">
+                ZESTAWIENIE POSTĘPU FAZ
+              </span>
+              {phaseFilter !== 'ALL' && (
+                <button
+                  type="button"
+                  onClick={() => setPhaseFilter('ALL')}
+                  className="win95-btn px-2 py-0.5 text-[10px]"
+                >
+                  Pokaż wszystkie
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              {ROADMAP_PHASES.map((phase) => {
+                const summary = phaseSummary[phase.id];
+                const isSelected = phaseFilter === phase.id;
+                return (
+                  <button
+                    key={phase.id}
+                    type="button"
+                    onClick={() =>
+                      setPhaseFilter((prev) => (prev === phase.id ? 'ALL' : phase.id))
+                    }
+                    onMouseEnter={() => setHoveredPhase(phase.id)}
+                    onMouseLeave={() => setHoveredPhase(null)}
+                    aria-pressed={isSelected}
+                    className={`w-full text-left p-2 border cursor-pointer transition-colors motion-reduce:transition-none ${
+                      isSelected
+                        ? 'bg-[#EBF3FA] border-[#1B365D]'
+                        : 'bg-white border-[#D4D4D4] hover:border-[#808080]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          className="w-2.5 h-2.5 shrink-0 border border-black/20"
+                          style={{ backgroundColor: phase.barColor }}
+                          aria-hidden="true"
+                        />
+                        <span className="text-xs font-bold text-[#202020] truncate">
+                          {phase.code} · {phase.targetWeeks}
+                        </span>
+                      </div>
+                      <span className="text-xs font-mono font-bold tabular-nums text-[#1B365D] shrink-0">
+                        <AnimatedNumber value={summary.progress} suffix="%" />
+                      </span>
+                    </div>
+
+                    <div className="win95-progress-track h-[9px] mb-1.5">
+                      <div
+                        className="h-full transition-all duration-200 motion-reduce:transition-none"
+                        style={{
+                          width: `${summary.progress}%`,
+                          backgroundColor: phase.barColor,
+                        }}
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] font-mono text-[#525252] tabular-nums">
+                      <span>Ukończone: {summary.doneCount}/{summary.workCount}</span>
+                      <span>· W toku: {summary.inProgressCount}</span>
+                      <span>· Plan: {summary.plannedCount}</span>
+                      {summary.blockedCount > 0 && (
+                        <span className="text-[#C83B35] font-bold">
+                          · Blokady: {summary.blockedCount}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pt-1.5 border-t border-[#D6DCE5] flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-mono text-[#404040] tabular-nums">
+              <span>Wskazówka: kliknij fazę, aby przefiltrować Gantta</span>
+              <span className="font-bold text-[#16803C]">
+                Razem: {stats.done}/{stats.total} ({totalProgressPct}%)
+              </span>
+            </div>
+          </div>
         </div>
       </Win95Window>
 
@@ -717,8 +1190,8 @@ export const RoadmapGanttView: React.FC = () => {
           </div>
 
           {/* Natychmiastowe wyszukiwanie tekstowe i filtrowanie po osobach odpowiedzialnych */}
-          <div className="pt-2 border-t border-[#D6DCE5] flex flex-wrap items-center gap-2">
-            <div className="relative flex-1 min-w-[220px]">
+          <div className="pt-2 border-t border-[#D6DCE5] flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+            <div className="relative flex-1 min-w-0 sm:min-w-[220px]">
               <Search className="w-3.5 h-3.5 text-[#525252] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -746,7 +1219,7 @@ export const RoadmapGanttView: React.FC = () => {
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 min-w-[230px]">
+            <div className="flex items-center gap-1.5 w-full sm:w-auto sm:min-w-[230px]">
               <label
                 htmlFor="roadmap-owner-filter"
                 className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-[#404040] whitespace-nowrap shrink-0"
@@ -759,7 +1232,7 @@ export const RoadmapGanttView: React.FC = () => {
                 value={ownerFilter}
                 onChange={(e) => setOwnerFilter(e.target.value)}
                 aria-label="Filtruj po osobie odpowiedzialnej"
-                className="win95-sunken px-2 py-1.5 text-xs bg-white text-[#202020] flex-1"
+                className="win95-sunken px-2 py-1.5 text-xs bg-white text-[#202020] flex-1 min-w-0"
               >
                 <option value="ALL">Wszyscy odpowiedzialni ({ownerOptions.length})</option>
                 {ownerOptions.map((opt) => (
@@ -787,14 +1260,146 @@ export const RoadmapGanttView: React.FC = () => {
           </div>
         ) : (
           <div className="win95-sunken bg-white overflow-hidden">
-            <div className="flex flex-col lg:flex-row">
+            {/* Mobile Schedule Cards (<768px): keeps task rows & week timeline bars paired */}
+            <div className="md:hidden divide-y divide-[#D4D4D4]">
+              {visibleRows.map((row) => {
+                if (row.kind === 'PHASE') {
+                  const phaseMeta = ROADMAP_PHASES.find((p) => p.id === row.phaseId)!;
+                  const isCollapsed = collapsedPhases[row.phaseId];
+                  const phaseAvg = Math.round(
+                    row.tasks.reduce((acc, t) => acc + t.progress, 0) / row.tasks.length
+                  );
+                  return (
+                    <button
+                      key={`mob-phase-${row.phaseId}`}
+                      type="button"
+                      onClick={() => togglePhaseCollapse(row.phaseId)}
+                      className="w-full px-3 py-2.5 bg-[#E4E8EE] hover:bg-[#D8E0EA] flex items-center justify-between gap-2 text-left cursor-pointer"
+                    >
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        {isCollapsed ? (
+                          <ChevronRight className="w-4 h-4 text-[#1B365D] shrink-0" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4 text-[#1B365D] shrink-0" />
+                        )}
+                        <span className="font-mono text-xs font-bold text-[#1B365D] shrink-0">
+                          {phaseMeta.code}
+                        </span>
+                        <span className="text-xs font-semibold text-[#202020] truncate">
+                          {phaseMeta.title}
+                        </span>
+                      </span>
+                      <span className="font-mono text-xs font-bold tabular-nums text-[#1B365D] shrink-0">
+                        {phaseAvg}%
+                      </span>
+                    </button>
+                  );
+                }
+
+                const task = row.task;
+                const phaseMeta = ROADMAP_PHASES.find((p) => p.id === task.phase)!;
+                const isSelected = selectedTask?.id === task.id;
+                const hasConflict = conflictMap.has(task.id);
+                const endWeek = task.startWeek + task.durationWeeks - 1;
+                const isBehindSchedule =
+                  !task.isMilestone &&
+                  task.status !== 'DONE' &&
+                  endWeek < currentWeek;
+                const spanLeftPct = ((task.startWeek - 1) / ROADMAP_TOTAL_WEEKS) * 100;
+                const spanWidthPct = Math.max(
+                  6,
+                  (task.durationWeeks / ROADMAP_TOTAL_WEEKS) * 100
+                );
+
+                return (
+                  <button
+                    key={`mob-task-${task.id}`}
+                    type="button"
+                    onClick={() => setSelectedId(task.id)}
+                    className={`w-full p-2.5 text-left space-y-1.5 transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#EBF3FA] ring-1 ring-inset ring-[#1B365D]'
+                        : 'bg-white hover:bg-[#F7F9FB]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-mono text-[11px] font-bold text-[#1B365D]">
+                            {task.id}
+                          </span>
+                          {hasConflict && (
+                            <AlertTriangle
+                              className="w-3.5 h-3.5 text-[#C83B35] shrink-0"
+                              aria-label="Kolizja zależności"
+                            />
+                          )}
+                          <span
+                            className={`text-xs text-[#202020] leading-snug ${
+                              task.isMilestone ? 'font-bold' : 'font-semibold'
+                            }`}
+                          >
+                            {task.title}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#525252] mt-0.5">
+                          {task.ownerLabel} · {INTEGRATION_LABELS_PL[task.integration]}
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0 space-y-0.5">
+                        <div className="font-mono text-[11px] font-bold tabular-nums text-[#1B365D]">
+                          {task.isMilestone ? `T${task.startWeek}` : `T${task.startWeek}–T${endWeek}`}
+                          {isBehindSchedule ? ' (!)' : ''}
+                        </div>
+                        <div
+                          className={`font-mono text-[10px] font-bold tabular-nums ${
+                            task.status === 'DONE'
+                              ? 'text-[#16803C]'
+                              : task.status === 'BLOCKED'
+                              ? 'text-[#C83B35]'
+                              : 'text-[#525252]'
+                          }`}
+                        >
+                          {ROADMAP_STATUS_LABELS_PL[task.status]} · {task.progress}%
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Paired proportional 12-week mini timeline bar */}
+                    <div className="relative h-3 bg-[#F1F5F9] border border-[#CBD5E1] rounded-[2px] overflow-hidden">
+                      <div
+                        className="absolute inset-y-0 bg-[#E2E8F0] border-x border-[#94A3B8]"
+                        style={{ left: `${spanLeftPct}%`, width: `${spanWidthPct}%` }}
+                      >
+                        <div
+                          className="h-full"
+                          style={{
+                            width: `${task.progress}%`,
+                            backgroundColor:
+                              task.status === 'BLOCKED'
+                                ? '#B91C1C'
+                                : task.status === 'DONE'
+                                ? '#16803C'
+                                : phaseMeta.barColor,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Tablet & Desktop Split Gantt (md+: aligned Left Task Table + Right Scrollable Timeline) */}
+            <div className="hidden md:flex flex-row">
               {/* Left Pane: Structured Task Table */}
-              <div className="lg:w-[420px] xl:w-[470px] shrink-0 border-b lg:border-b-0 lg:border-r-2 border-[#B0B0B0] bg-white">
+              <div className="md:w-[290px] lg:w-[410px] xl:w-[470px] shrink-0 border-r-2 border-[#B0B0B0] bg-white">
                 {/* Left Header aligned with Right 2-tier Header (56px total) */}
                 <div className="h-[56px] bg-[#EFEFEF] border-b border-[#B0B0B0] px-2.5 flex items-center justify-between text-[11px] font-mono font-bold text-[#404040]">
-                  <span>ZADANIE / OSOBA ODPOWIEDZIALNA</span>
+                  <span className="truncate">ZADANIE / OSOBA ODPOWIEDZIALNA</span>
                   <div className="flex items-center gap-3 shrink-0">
-                    <span className="w-20 text-left hidden sm:inline">SYSTEM</span>
+                    <span className="w-20 text-left hidden lg:inline">SYSTEM</span>
                     <span className="w-11 text-right">POSTĘP</span>
                   </div>
                 </div>
@@ -899,7 +1504,7 @@ export const RoadmapGanttView: React.FC = () => {
 
                         <div className="flex items-center gap-3 shrink-0 font-mono text-[10px] tabular-nums">
                           <span
-                            className={`w-20 truncate hidden sm:inline ${
+                            className={`w-20 truncate hidden lg:inline ${
                               isSelected ? 'text-[#CBD5E1]' : 'text-[#525252]'
                             }`}
                           >
@@ -1425,7 +2030,7 @@ export const RoadmapGanttView: React.FC = () => {
                 STEROWANIE HARMONOGRAMEM I POSTĘPEM
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="space-y-1">
                   <label
                     htmlFor="gantt-edit-status"
@@ -1469,7 +2074,7 @@ export const RoadmapGanttView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                 <div className="space-y-1">
                   <div className="text-[10px] font-mono text-[#525252]">TYDZIEŃ STARTU</div>
                   <div className="flex items-center gap-1">

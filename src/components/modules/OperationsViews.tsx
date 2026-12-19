@@ -26,7 +26,7 @@ export const SuppliersView: React.FC = () => {
         title="REJESTR DOSTAWCÓW MILVITA"
         icon={<Truck className="w-4 h-4" />}
         headerRight={
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
@@ -47,78 +47,98 @@ export const SuppliersView: React.FC = () => {
           </div>
         }
       >
-        <div className="win95-sunken bg-white overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
-                <th className="py-2 px-2.5">Dostawca</th>
-                <th className="py-2 px-2.5">Kategoria</th>
-                <th className="py-2 px-2.5">Status współpracy</th>
-                <th className="py-2 px-2.5 text-right">Terminowość OTIF</th>
-                <th className="py-2 px-2.5">Certyfikaty</th>
-                <th className="py-2 px-2.5">Ostatni audyt</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EAEAEA]">
-              {filteredSuppliers.map((s) => (
-                <tr key={s.id}>
-                  <td className="py-2 px-2.5 font-bold text-[#202020]">{s.name}</td>
-                  <td className="py-2 px-2.5 text-[#404040]">{s.category}</td>
-                  <td className="py-2 px-2.5 font-mono text-[11px] font-bold">
-                    <span
-                      className={
-                        s.cooperationStatus === 'UNDER_REVIEW'
-                          ? 'text-[#D99B20]'
-                          : 'text-[#16803C]'
-                      }
-                    >
-                      {PL_SUPPLIER_STATUS_LABELS[s.cooperationStatus]}
-                    </span>
-                  </td>
-                  <td className="py-2 px-2.5 text-right font-mono tabular-nums">
-                    {s.onTimeRate.toFixed(1)}%
-                  </td>
-                  <td className="py-2 px-2.5 font-mono text-[11px]">{s.certs.join(', ')}</td>
-                  <td className="py-2 px-2.5 font-mono tabular-nums">{s.lastAuditDate}</td>
+        <div className="win95-sunken bg-white">
+          <div className="md:hidden divide-y divide-[#EAEAEA]">
+            {filteredSuppliers.map((s) => (
+              <div key={`mob-sup-${s.id}`} className="p-2.5 space-y-1 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-[#202020]">{s.name}</span>
+                  <span
+                    className={`font-mono text-[10px] font-bold ${
+                      s.cooperationStatus === 'UNDER_REVIEW'
+                        ? 'text-[#D99B20]'
+                        : 'text-[#16803C]'
+                    }`}
+                  >
+                    {PL_SUPPLIER_STATUS_LABELS[s.cooperationStatus]}
+                  </span>
+                </div>
+                <div className="text-[11px] text-[#404040]">{s.category}</div>
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[#525252] tabular-nums">
+                  <span>OTIF: {s.onTimeRate.toFixed(1)}%</span>
+                  <span>Audyt: {s.lastAuditDate}</span>
+                </div>
+                <div className="font-mono text-[10px] text-[#1B365D]">
+                  Certyfikaty: {s.certs.join(', ')}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
+                  <th className="py-2 px-2.5">Dostawca</th>
+                  <th className="py-2 px-2.5">Kategoria</th>
+                  <th className="py-2 px-2.5">Status współpracy</th>
+                  <th className="py-2 px-2.5 text-right">Terminowość OTIF</th>
+                  <th className="py-2 px-2.5">Certyfikaty</th>
+                  <th className="py-2 px-2.5">Ostatni audyt</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[#EAEAEA]">
+                {filteredSuppliers.map((s) => (
+                  <tr key={s.id}>
+                    <td className="py-2 px-2.5 font-bold text-[#202020]">{s.name}</td>
+                    <td className="py-2 px-2.5 text-[#404040]">{s.category}</td>
+                    <td className="py-2 px-2.5 font-mono text-[11px] font-bold">
+                      <span
+                        className={
+                          s.cooperationStatus === 'UNDER_REVIEW'
+                            ? 'text-[#D99B20]'
+                            : 'text-[#16803C]'
+                        }
+                      >
+                        {PL_SUPPLIER_STATUS_LABELS[s.cooperationStatus]}
+                      </span>
+                    </td>
+                    <td className="py-2 px-2.5 text-right font-mono tabular-nums">
+                      {s.onTimeRate.toFixed(1)}%
+                    </td>
+                    <td className="py-2 px-2.5 font-mono text-[11px]">{s.certs.join(', ')}</td>
+                    <td className="py-2 px-2.5 font-mono tabular-nums">{s.lastAuditDate}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </Win95Window>
 
       <Win95Window title="AKTUALNE OFERTY CENOWE I ZMIANY CEN">
-        <div className="win95-sunken bg-white overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
-                <th className="py-2 px-2.5">SKU</th>
-                <th className="py-2 px-2.5">Komponent</th>
-                <th className="py-2 px-2.5">Dostawca</th>
-                <th className="py-2 px-2.5 text-right">Cena poprz.</th>
-                <th className="py-2 px-2.5 text-right">Cena aktualna</th>
-                <th className="py-2 px-2.5 text-right">Zmiana</th>
-                <th className="py-2 px-2.5 text-right">Czas dostawy</th>
-                <th className="py-2 px-2.5">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EAEAEA]">
-              {supplierOffers.map((o) => {
-                const deltaPct =
-                  ((o.unitPricePln - o.previousPricePln) / o.previousPricePln) * 100;
-                return (
-                  <tr key={o.id}>
-                    <td className="py-2 px-2.5 font-mono text-[11px]">{o.componentSku}</td>
-                    <td className="py-2 px-2.5 font-medium">{o.componentName}</td>
-                    <td className="py-2 px-2.5">{o.supplierName}</td>
-                    <td className="py-2 px-2.5 text-right font-mono tabular-nums">
-                      {o.previousPricePln.toFixed(2)} PLN
-                    </td>
-                    <td className="py-2 px-2.5 text-right font-mono font-bold tabular-nums">
-                      {o.unitPricePln.toFixed(2)} PLN
-                    </td>
-                    <td
-                      className={`py-2 px-2.5 text-right font-mono font-bold tabular-nums ${
+        <div className="win95-sunken bg-white">
+          <div className="md:hidden divide-y divide-[#EAEAEA]">
+            {supplierOffers.map((o) => {
+              const deltaPct =
+                ((o.unitPricePln - o.previousPricePln) / o.previousPricePln) * 100;
+              return (
+                <div key={`mob-offer-${o.id}`} className="p-2.5 space-y-1.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="font-mono text-[11px] font-bold text-[#1B365D]">
+                      {o.componentSku}
+                    </span>
+                    <DataQualityBadge quality={o.qualityStatus} />
+                  </div>
+                  <div className="font-semibold text-[#202020]">{o.componentName}</div>
+                  <div className="text-[11px] text-[#404040]">
+                    {o.supplierName} · Dostawa: {o.leadTimeDays} dni
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tabular-nums bg-[#F8F8F8] border border-[#E4E4E4] p-1.5 rounded-[2px]">
+                    <span>Poprz.: {o.previousPricePln.toFixed(2)} PLN</span>
+                    <span className="font-bold">Akt.: {o.unitPricePln.toFixed(2)} PLN</span>
+                    <span
+                      className={`font-bold ${
                         deltaPct > 0
                           ? 'text-[#C83B35]'
                           : deltaPct < 0
@@ -128,18 +148,66 @@ export const SuppliersView: React.FC = () => {
                     >
                       {deltaPct > 0 ? '+' : ''}
                       {deltaPct.toFixed(1)}%
-                    </td>
-                    <td className="py-2 px-2.5 text-right font-mono tabular-nums">
-                      {o.leadTimeDays} dni
-                    </td>
-                    <td className="py-2 px-2.5">
-                      <DataQualityBadge quality={o.qualityStatus} />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
+                  <th className="py-2 px-2.5">SKU</th>
+                  <th className="py-2 px-2.5">Komponent</th>
+                  <th className="py-2 px-2.5">Dostawca</th>
+                  <th className="py-2 px-2.5 text-right">Cena poprz.</th>
+                  <th className="py-2 px-2.5 text-right">Cena aktualna</th>
+                  <th className="py-2 px-2.5 text-right">Zmiana</th>
+                  <th className="py-2 px-2.5 text-right">Czas dostawy</th>
+                  <th className="py-2 px-2.5">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EAEAEA]">
+                {supplierOffers.map((o) => {
+                  const deltaPct =
+                    ((o.unitPricePln - o.previousPricePln) / o.previousPricePln) * 100;
+                  return (
+                    <tr key={o.id}>
+                      <td className="py-2 px-2.5 font-mono text-[11px]">{o.componentSku}</td>
+                      <td className="py-2 px-2.5 font-medium">{o.componentName}</td>
+                      <td className="py-2 px-2.5">{o.supplierName}</td>
+                      <td className="py-2 px-2.5 text-right font-mono tabular-nums">
+                        {o.previousPricePln.toFixed(2)} PLN
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono font-bold tabular-nums">
+                        {o.unitPricePln.toFixed(2)} PLN
+                      </td>
+                      <td
+                        className={`py-2 px-2.5 text-right font-mono font-bold tabular-nums ${
+                          deltaPct > 0
+                            ? 'text-[#C83B35]'
+                            : deltaPct < 0
+                            ? 'text-[#16803C]'
+                            : 'text-[#525252]'
+                        }`}
+                      >
+                        {deltaPct > 0 ? '+' : ''}
+                        {deltaPct.toFixed(1)}%
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono tabular-nums">
+                        {o.leadTimeDays} dni
+                      </td>
+                      <td className="py-2 px-2.5">
+                        <DataQualityBadge quality={o.qualityStatus} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       </Win95Window>
     </div>
@@ -168,56 +236,85 @@ export const ComplianceView: React.FC = () => {
           </button>
         }
       >
-        <div className="win95-sunken bg-white overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
-                <th className="py-2 px-2.5">Kod</th>
-                <th className="py-2 px-2.5">Dokument</th>
-                <th className="py-2 px-2.5">Norma</th>
-                <th className="py-2 px-2.5">Zakres</th>
-                <th className="py-2 px-2.5">Ważność</th>
-                <th className="py-2 px-2.5">Status</th>
-                <th className="py-2 px-2.5">Jakość</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EAEAEA]">
-              {complianceDocs.map((d) => (
-                <tr key={d.id}>
-                  <td className="py-2 px-2.5 font-mono font-bold text-[#1B365D] whitespace-nowrap">
-                    {d.code}
-                  </td>
-                  <td className="py-2 px-2.5">
-                    <div className="font-semibold text-[#202020]">{d.title}</div>
-                    <div className="text-[11px] text-[#525252]">{d.note}</div>
-                  </td>
-                  <td className="py-2 px-2.5 font-mono text-[11px] whitespace-nowrap">
-                    {d.standard}
-                  </td>
-                  <td className="py-2 px-2.5 text-[#404040]">{d.productScope}</td>
-                  <td className="py-2 px-2.5 font-mono tabular-nums whitespace-nowrap">
-                    {d.validUntil}
-                  </td>
-                  <td className="py-2 px-2.5 font-mono text-[11px] font-bold whitespace-nowrap">
-                    <span
-                      className={
-                        d.status === 'VALID'
-                          ? 'text-[#16803C]'
-                          : d.status === 'EXPIRING_SOON'
-                          ? 'text-[#D99B20]'
-                          : 'text-[#C83B35]'
-                      }
-                    >
-                      {PL_COMPLIANCE_STATUS_LABELS[d.status]}
-                    </span>
-                  </td>
-                  <td className="py-2 px-2.5">
-                    <DataQualityBadge quality={d.dataQuality} />
-                  </td>
+        <div className="win95-sunken bg-white">
+          <div className="md:hidden divide-y divide-[#EAEAEA]">
+            {complianceDocs.map((d) => (
+              <div key={`mob-comp-${d.id}`} className="p-2.5 space-y-1.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="font-mono font-bold text-[#1B365D]">{d.code}</span>
+                  <DataQualityBadge quality={d.dataQuality} />
+                </div>
+                <div className="font-semibold text-[#202020]">{d.title}</div>
+                <div className="text-[11px] text-[#525252]">{d.note}</div>
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] pt-0.5">
+                  <span>Norma: {d.standard} · {d.productScope}</span>
+                  <span
+                    className={`font-bold ${
+                      d.status === 'VALID'
+                        ? 'text-[#16803C]'
+                        : d.status === 'EXPIRING_SOON'
+                        ? 'text-[#D99B20]'
+                        : 'text-[#C83B35]'
+                    }`}
+                  >
+                    {PL_COMPLIANCE_STATUS_LABELS[d.status]} ({d.validUntil})
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
+                  <th className="py-2 px-2.5">Kod</th>
+                  <th className="py-2 px-2.5">Dokument</th>
+                  <th className="py-2 px-2.5">Norma</th>
+                  <th className="py-2 px-2.5">Zakres</th>
+                  <th className="py-2 px-2.5">Ważność</th>
+                  <th className="py-2 px-2.5">Status</th>
+                  <th className="py-2 px-2.5">Jakość</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[#EAEAEA]">
+                {complianceDocs.map((d) => (
+                  <tr key={d.id}>
+                    <td className="py-2 px-2.5 font-mono font-bold text-[#1B365D] whitespace-nowrap">
+                      {d.code}
+                    </td>
+                    <td className="py-2 px-2.5">
+                      <div className="font-semibold text-[#202020]">{d.title}</div>
+                      <div className="text-[11px] text-[#525252]">{d.note}</div>
+                    </td>
+                    <td className="py-2 px-2.5 font-mono text-[11px] whitespace-nowrap">
+                      {d.standard}
+                    </td>
+                    <td className="py-2 px-2.5 text-[#404040]">{d.productScope}</td>
+                    <td className="py-2 px-2.5 font-mono tabular-nums whitespace-nowrap">
+                      {d.validUntil}
+                    </td>
+                    <td className="py-2 px-2.5 font-mono text-[11px] font-bold whitespace-nowrap">
+                      <span
+                        className={
+                          d.status === 'VALID'
+                            ? 'text-[#16803C]'
+                            : d.status === 'EXPIRING_SOON'
+                            ? 'text-[#D99B20]'
+                            : 'text-[#C83B35]'
+                        }
+                      >
+                        {PL_COMPLIANCE_STATUS_LABELS[d.status]}
+                      </span>
+                    </td>
+                    <td className="py-2 px-2.5">
+                      <DataQualityBadge quality={d.dataQuality} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </Win95Window>
     </div>
@@ -246,7 +343,7 @@ export const MarketIntelView: React.FC = () => {
           </button>
         }
       >
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           {marketInsights.map((m) => (
             <article key={m.id} className="win95-raised p-3 bg-[#F6F6F6] space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -327,46 +424,75 @@ export const SalesView: React.FC = () => {
           </div>
         </div>
 
-        <div className="win95-sunken bg-white overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
-                <th className="py-2 px-2.5">Zamówienie</th>
-                <th className="py-2 px-2.5">Data</th>
-                <th className="py-2 px-2.5">Kanał</th>
-                <th className="py-2 px-2.5">SKU / Produkt</th>
-                <th className="py-2 px-2.5 text-right">Ilość</th>
-                <th className="py-2 px-2.5 text-right">Przychód</th>
-                <th className="py-2 px-2.5 text-right">Marża brutto</th>
-                <th className="py-2 px-2.5">Realizacja</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EAEAEA]">
-              {salesRecords.map((r) => (
-                <tr key={r.id}>
-                  <td className="py-2 px-2.5 font-mono font-bold text-[#1B365D]">
-                    {r.orderNumber}
-                  </td>
-                  <td className="py-2 px-2.5 font-mono tabular-nums">{r.date}</td>
-                  <td className="py-2 px-2.5 font-mono text-[11px]">{r.channel}</td>
-                  <td className="py-2 px-2.5">
-                    <span className="font-mono text-[11px] text-[#525252]">{r.sku}</span> ·{' '}
-                    <span className="font-semibold">{r.productName}</span>
-                  </td>
-                  <td className="py-2 px-2.5 text-right font-mono tabular-nums">{r.quantity}</td>
-                  <td className="py-2 px-2.5 text-right font-mono tabular-nums">
-                    {r.revenuePln.toFixed(2)} PLN
-                  </td>
-                  <td className="py-2 px-2.5 text-right font-mono tabular-nums text-[#16803C]">
-                    {r.grossMarginPln.toFixed(2)} PLN
-                  </td>
-                  <td className="py-2 px-2.5 font-mono text-[11px] font-bold">
-                    {PL_FULFILLMENT_STATUS_LABELS[r.fulfillmentStatus]}
-                  </td>
+        <div className="win95-sunken bg-white">
+          <div className="md:hidden divide-y divide-[#EAEAEA]">
+            {salesRecords.map((r) => (
+              <div key={`mob-sale-${r.id}`} className="p-2.5 space-y-1.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono font-bold text-[#1B365D]">{r.orderNumber}</span>
+                  <span className="font-mono text-[10px] text-[#525252]">
+                    {r.date} · {r.channel}
+                  </span>
+                </div>
+                <div className="font-semibold text-[#202020]">
+                  {r.productName}{' '}
+                  <span className="font-mono text-[10px] text-[#525252]">({r.sku})</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 font-mono text-[11px] tabular-nums bg-[#F8F8F8] border border-[#E4E4E4] p-1.5 rounded-[2px]">
+                  <div>Ilość: {r.quantity}</div>
+                  <div>{r.revenuePln.toFixed(2)} PLN</div>
+                  <div className="text-[#16803C] font-bold">
+                    +{r.grossMarginPln.toFixed(2)} PLN
+                  </div>
+                </div>
+                <div className="font-mono text-[10px] font-bold text-[#404040]">
+                  Status: {PL_FULFILLMENT_STATUS_LABELS[r.fulfillmentStatus]}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
+                  <th className="py-2 px-2.5">Zamówienie</th>
+                  <th className="py-2 px-2.5">Data</th>
+                  <th className="py-2 px-2.5">Kanał</th>
+                  <th className="py-2 px-2.5">SKU / Produkt</th>
+                  <th className="py-2 px-2.5 text-right">Ilość</th>
+                  <th className="py-2 px-2.5 text-right">Przychód</th>
+                  <th className="py-2 px-2.5 text-right">Marża brutto</th>
+                  <th className="py-2 px-2.5">Realizacja</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[#EAEAEA]">
+                {salesRecords.map((r) => (
+                  <tr key={r.id}>
+                    <td className="py-2 px-2.5 font-mono font-bold text-[#1B365D]">
+                      {r.orderNumber}
+                    </td>
+                    <td className="py-2 px-2.5 font-mono tabular-nums">{r.date}</td>
+                    <td className="py-2 px-2.5 font-mono text-[11px]">{r.channel}</td>
+                    <td className="py-2 px-2.5">
+                      <span className="font-mono text-[11px] text-[#525252]">{r.sku}</span> ·{' '}
+                      <span className="font-semibold">{r.productName}</span>
+                    </td>
+                    <td className="py-2 px-2.5 text-right font-mono tabular-nums">{r.quantity}</td>
+                    <td className="py-2 px-2.5 text-right font-mono tabular-nums">
+                      {r.revenuePln.toFixed(2)} PLN
+                    </td>
+                    <td className="py-2 px-2.5 text-right font-mono tabular-nums text-[#16803C]">
+                      {r.grossMarginPln.toFixed(2)} PLN
+                    </td>
+                    <td className="py-2 px-2.5 font-mono text-[11px] font-bold">
+                      {PL_FULFILLMENT_STATUS_LABELS[r.fulfillmentStatus]}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </Win95Window>
     </div>
@@ -435,7 +561,7 @@ export const ProcurementMonView: React.FC = () => {
                 </span>
               </div>
 
-              <div className="win95-sunken p-2.5 bg-white grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs font-mono tabular-nums">
+              <div className="win95-sunken p-2.5 bg-white grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs font-mono tabular-nums">
                 <div>
                   <span className="text-[#525252]">Termin: </span>
                   <span className="font-bold">{t.deadline}</span>

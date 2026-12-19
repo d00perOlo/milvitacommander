@@ -7,7 +7,7 @@ export const BottomStatusBar: React.FC = () => {
   const { connections, syncNow } = useCommander();
 
   return (
-    <footer className="win95-raised px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] lg:py-1 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-[11px] shrink-0">
+    <footer className="hidden lg:flex win95-raised px-2 py-1 flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
         <div className="win95-sunken px-1.5 py-0.5 flex items-center gap-1">
           <span className="font-semibold text-[#404040]">System:</span>

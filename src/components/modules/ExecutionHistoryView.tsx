@@ -131,78 +131,108 @@ export const ExecutionHistoryView: React.FC = () => {
           </div>
         </div>
 
-        {/* Table */}
-        <div className="win95-sunken bg-white overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
-                <th className="py-2 px-2.5">ID wykonania</th>
-                <th className="py-2 px-2.5">Polecenie</th>
-                <th className="py-2 px-2.5">Przypisani agenci</th>
-                <th className="py-2 px-2.5">Rozpoczęto</th>
-                <th className="py-2 px-2.5">Zakończono</th>
-                <th className="py-2 px-2.5 text-right">Czas</th>
-                <th className="py-2 px-2.5">Status</th>
-                <th className="py-2 px-2.5">Wynik</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E4E4E4]">
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="p-6 text-center text-[#525252]">
-                    Brak wykonań spełniających wybrane kryteria.
-                  </td>
+        {/* Table (Desktop/Tablet) & Cards (Mobile) */}
+        <div className="win95-sunken bg-white">
+          <div className="md:hidden divide-y divide-[#E4E4E4]">
+            {filtered.length === 0 ? (
+              <div className="p-6 text-center text-xs text-[#525252]">
+                Brak wykonań spełniających wybrane kryteria.
+              </div>
+            ) : (
+              filtered.map((rec) => (
+                <button
+                  key={`mob-${rec.id}`}
+                  type="button"
+                  onClick={() => setSelectedExecutionId(rec.id)}
+                  className="w-full text-left p-2.5 space-y-1 hover:bg-[#F2F6FA] cursor-pointer"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono text-[10px]">
+                    <span className="font-bold text-[#1B365D]">{rec.id}</span>
+                    <ExecutionStatusBadge status={rec.status} />
+                  </div>
+                  <div className="text-xs font-semibold text-[#202020]">{rec.command}</div>
+                  <div className="text-[11px] text-[#404040] line-clamp-2">{rec.summaryResult}</div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#525252] tabular-nums">
+                    <span>{rec.startedAt}</span>
+                    <span>Czas: {rec.durationSec !== null ? `${rec.durationSec}s` : '—'}</span>
+                  </div>
+                </button>
+              ))
+            )}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
+                  <th className="py-2 px-2.5">ID wykonania</th>
+                  <th className="py-2 px-2.5">Polecenie</th>
+                  <th className="py-2 px-2.5">Przypisani agenci</th>
+                  <th className="py-2 px-2.5">Rozpoczęto</th>
+                  <th className="py-2 px-2.5">Zakończono</th>
+                  <th className="py-2 px-2.5 text-right">Czas</th>
+                  <th className="py-2 px-2.5">Status</th>
+                  <th className="py-2 px-2.5">Wynik</th>
                 </tr>
-              ) : (
-                filtered.map((rec) => (
-                  <tr
-                    key={rec.id}
-                    onClick={() => setSelectedExecutionId(rec.id)}
-                    className="hover:bg-[#F2F6FA] cursor-pointer"
-                  >
-                    <td className="py-2 px-2.5 font-mono font-bold text-[#1B365D] whitespace-nowrap">
-                      {rec.id}
-                    </td>
-                    <td className="py-2 px-2.5 font-medium text-[#202020] max-w-xs truncate">
-                      {rec.command}
-                    </td>
-                    <td className="py-2 px-2.5 font-mono text-[10px] text-[#404040]">
-                      {rec.assignedAgents.map((id) => PL_AGENT_NAMES[id]).join(', ')}
-                    </td>
-                    <td className="py-2 px-2.5 font-mono tabular-nums whitespace-nowrap">
-                      {rec.startedAt}
-                    </td>
-                    <td className="py-2 px-2.5 font-mono tabular-nums whitespace-nowrap">
-                      {rec.completedAt || '—'}
-                    </td>
-                    <td className="py-2 px-2.5 font-mono tabular-nums text-right whitespace-nowrap">
-                      {rec.durationSec !== null ? `${rec.durationSec}s` : '—'}
-                    </td>
-                    <td className="py-2 px-2.5 whitespace-nowrap">
-                      <ExecutionStatusBadge status={rec.status} />
-                    </td>
-                    <td className="py-2 px-2.5 text-[#404040] max-w-xs truncate">
-                      {rec.summaryResult}
+              </thead>
+              <tbody className="divide-y divide-[#E4E4E4]">
+                {filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="p-6 text-center text-[#525252]">
+                      Brak wykonań spełniających wybrane kryteria.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  filtered.map((rec) => (
+                    <tr
+                      key={rec.id}
+                      onClick={() => setSelectedExecutionId(rec.id)}
+                      className="hover:bg-[#F2F6FA] cursor-pointer"
+                    >
+                      <td className="py-2 px-2.5 font-mono font-bold text-[#1B365D] whitespace-nowrap">
+                        {rec.id}
+                      </td>
+                      <td className="py-2 px-2.5 font-medium text-[#202020] max-w-xs truncate">
+                        {rec.command}
+                      </td>
+                      <td className="py-2 px-2.5 font-mono text-[10px] text-[#404040]">
+                        {rec.assignedAgents.map((id) => PL_AGENT_NAMES[id]).join(', ')}
+                      </td>
+                      <td className="py-2 px-2.5 font-mono tabular-nums whitespace-nowrap">
+                        {rec.startedAt}
+                      </td>
+                      <td className="py-2 px-2.5 font-mono tabular-nums whitespace-nowrap">
+                        {rec.completedAt || '—'}
+                      </td>
+                      <td className="py-2 px-2.5 font-mono tabular-nums text-right whitespace-nowrap">
+                        {rec.durationSec !== null ? `${rec.durationSec}s` : '—'}
+                      </td>
+                      <td className="py-2 px-2.5 whitespace-nowrap">
+                        <ExecutionStatusBadge status={rec.status} />
+                      </td>
+                      <td className="py-2 px-2.5 text-[#404040] max-w-xs truncate">
+                        {rec.summaryResult}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </Win95Window>
 
       {/* Execution Inspector Modal */}
       {inspected && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-2 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-1.5 sm:p-4"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
             if (e.target === e.currentTarget) setSelectedExecutionId(null);
           }}
         >
-          <div className="win95-window w-full max-w-3xl max-h-[90vh] flex flex-col">
+          <div className="win95-window w-full max-w-3xl max-h-[94dvh] sm:max-h-[90vh] flex flex-col">
             <div className="win95-titlebar px-3 py-2 flex items-center justify-between">
               <span className="text-xs font-bold font-mono">
                 INSPEKCJA WYKONANIA · {inspected.id}

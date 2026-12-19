@@ -73,7 +73,7 @@ export const ProductsView: React.FC = () => {
             subtitle={activeProduct.masterSku}
             className="lg:col-span-8"
             headerRight={
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   onClick={() =>
                     executeCommand(`Przeanalizuj rentowność ${activeProduct.name}.`)
@@ -130,41 +130,72 @@ export const ProductsView: React.FC = () => {
                 <span>MON: {activeProduct.monCompliant ? 'ZGODNY' : 'W TOKU'}</span>
               </div>
 
-              <div className="win95-sunken bg-white overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
-                      <th className="py-1.5 px-2.5">SKU</th>
-                      <th className="py-1.5 px-2.5">Komponent BOM</th>
-                      <th className="py-1.5 px-2.5 text-right">Gramatura</th>
-                      <th className="py-1.5 px-2.5 text-right">kcal</th>
-                      <th className="py-1.5 px-2.5 text-right">Koszt</th>
-                      <th className="py-1.5 px-2.5">Dostawca</th>
-                      <th className="py-1.5 px-2.5">Jakość danych</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#EAEAEA]">
-                    {activeProduct.bom.map((b) => (
-                      <tr key={b.sku}>
-                        <td className="py-1.5 px-2.5 font-mono text-[11px]">{b.sku}</td>
-                        <td className="py-1.5 px-2.5 font-medium">{b.name}</td>
-                        <td className="py-1.5 px-2.5 text-right font-mono tabular-nums">
-                          {b.weightG}g
-                        </td>
-                        <td className="py-1.5 px-2.5 text-right font-mono tabular-nums">
-                          {b.kcal}
-                        </td>
-                        <td className="py-1.5 px-2.5 text-right font-mono tabular-nums">
-                          {b.unitCostPln.toFixed(2)} PLN
-                        </td>
-                        <td className="py-1.5 px-2.5 text-[#404040]">{b.supplier}</td>
-                        <td className="py-1.5 px-2.5">
-                          <DataQualityBadge quality={b.dataQuality} />
-                        </td>
+              <div className="win95-sunken bg-white">
+                <div className="sm:hidden divide-y divide-[#EAEAEA]">
+                  {activeProduct.bom.map((b) => (
+                    <div key={`mob-${b.sku}`} className="p-2.5 space-y-1.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="font-mono text-[11px] font-bold text-[#1B365D]">
+                          {b.sku}
+                        </span>
+                        <DataQualityBadge quality={b.dataQuality} />
+                      </div>
+                      <div className="font-semibold text-[#202020]">{b.name}</div>
+                      <div className="grid grid-cols-3 gap-2 font-mono text-[11px] tabular-nums bg-[#F8F8F8] border border-[#E4E4E4] p-1.5 rounded-[2px]">
+                        <div>
+                          <div className="text-[9px] text-[#525252]">GRAMATURA</div>
+                          <div>{b.weightG}g</div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-[#525252]">ENERGIA</div>
+                          <div>{b.kcal} kcal</div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-[#525252]">KOSZT</div>
+                          <div className="font-bold">{b.unitCostPln.toFixed(2)} PLN</div>
+                        </div>
+                      </div>
+                      <div className="text-[11px] text-[#404040]">Dostawca: {b.supplier}</div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="hidden sm:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
+                        <th className="py-1.5 px-2.5">SKU</th>
+                        <th className="py-1.5 px-2.5">Komponent BOM</th>
+                        <th className="py-1.5 px-2.5 text-right">Gramatura</th>
+                        <th className="py-1.5 px-2.5 text-right">kcal</th>
+                        <th className="py-1.5 px-2.5 text-right">Koszt</th>
+                        <th className="py-1.5 px-2.5">Dostawca</th>
+                        <th className="py-1.5 px-2.5">Jakość danych</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-[#EAEAEA]">
+                      {activeProduct.bom.map((b) => (
+                        <tr key={b.sku}>
+                          <td className="py-1.5 px-2.5 font-mono text-[11px]">{b.sku}</td>
+                          <td className="py-1.5 px-2.5 font-medium">{b.name}</td>
+                          <td className="py-1.5 px-2.5 text-right font-mono tabular-nums">
+                            {b.weightG}g
+                          </td>
+                          <td className="py-1.5 px-2.5 text-right font-mono tabular-nums">
+                            {b.kcal}
+                          </td>
+                          <td className="py-1.5 px-2.5 text-right font-mono tabular-nums">
+                            {b.unitCostPln.toFixed(2)} PLN
+                          </td>
+                          <td className="py-1.5 px-2.5 text-[#404040]">{b.supplier}</td>
+                          <td className="py-1.5 px-2.5">
+                            <DataQualityBadge quality={b.dataQuality} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </Win95Window>
@@ -211,70 +242,135 @@ export const FinanceView: React.FC = () => {
           </button>
         }
       >
-        <div className="win95-sunken bg-white overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
-                <th className="py-2 px-2.5">MASTER SKU</th>
-                <th className="py-2 px-2.5">Produkt</th>
-                <th className="py-2 px-2.5 text-right">Koszt BOM</th>
-                <th className="py-2 px-2.5 text-right">Cena B2B</th>
-                <th className="py-2 px-2.5 text-right">Cena Shopify D2C</th>
-                <th className="py-2 px-2.5 text-right">Marża B2B</th>
-                <th className="py-2 px-2.5 text-right">Zysk / szt. B2B</th>
-                <th className="py-2 px-2.5">Akcja</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EAEAEA]">
-              {products.map((p) => {
-                const profit = p.wholesalePricePln - p.unitCostPln;
-                const lowMargin = p.marginPercent < 28;
-                const targetPrice = Math.ceil(p.unitCostPln / 0.68);
-                return (
-                  <tr key={p.id}>
-                    <td className="py-2 px-2.5 font-mono font-bold text-[#1B365D]">
-                      {p.masterSku}
-                    </td>
-                    <td className="py-2 px-2.5 font-semibold">{p.name}</td>
-                    <td className="py-2 px-2.5 text-right font-mono tabular-nums">
-                      {p.unitCostPln.toFixed(2)} PLN
-                    </td>
-                    <td className="py-2 px-2.5 text-right font-mono tabular-nums">
-                      {p.wholesalePricePln.toFixed(2)} PLN
-                    </td>
-                    <td className="py-2 px-2.5 text-right font-mono tabular-nums">
-                      {p.retailPricePln.toFixed(2)} PLN
-                    </td>
-                    <td
-                      className={`py-2 px-2.5 text-right font-mono font-bold tabular-nums ${
-                        lowMargin ? 'text-[#C83B35]' : 'text-[#16803C]'
+        <div className="win95-sunken bg-white">
+          {/* Mobile Finance Cards */}
+          <div className="md:hidden divide-y divide-[#EAEAEA]">
+            {products.map((p) => {
+              const profit = p.wholesalePricePln - p.unitCostPln;
+              const lowMargin = p.marginPercent < 28;
+              const targetPrice = Math.ceil(p.unitCostPln / 0.68);
+              return (
+                <div key={`mob-fin-${p.id}`} className="p-3 space-y-2 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-mono text-[11px] font-bold text-[#1B365D]">
+                        {p.masterSku}
+                      </div>
+                      <div className="font-bold text-[#202020]">{p.name}</div>
+                    </div>
+                    <span
+                      className={`px-1.5 py-0.5 border rounded-[2px] font-mono text-[11px] font-bold tabular-nums shrink-0 ${
+                        lowMargin
+                          ? 'bg-[#FBEAEA] text-[#C83B35] border-[#C83B35]'
+                          : 'bg-[#E6F4EA] text-[#16803C] border-[#16803C]'
                       }`}
                     >
-                      {p.marginPercent.toFixed(1)}% {lowMargin ? '(OSTRZEŻENIE)' : ''}
-                    </td>
-                    <td className="py-2 px-2.5 text-right font-mono tabular-nums">
-                      {profit.toFixed(2)} PLN
-                    </td>
-                    <td className="py-2 px-2.5">
-                      <button
-                        onClick={() =>
-                          handleProposePrice(
-                            p.masterSku,
-                            p.name,
-                            p.wholesalePricePln,
-                            targetPrice
-                          )
-                        }
-                        className="win95-btn px-2 py-1 text-[11px]"
+                      {p.marginPercent.toFixed(1)}% {lowMargin ? '!' : ''}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 font-mono text-[11px] tabular-nums bg-[#F8F8F8] border border-[#E4E4E4] p-2 rounded-[2px]">
+                    <div>
+                      <span className="text-[#525252]">BOM: </span>
+                      <strong>{p.unitCostPln.toFixed(2)} PLN</strong>
+                    </div>
+                    <div>
+                      <span className="text-[#525252]">B2B: </span>
+                      <strong>{p.wholesalePricePln.toFixed(2)} PLN</strong>
+                    </div>
+                    <div>
+                      <span className="text-[#525252]">D2C: </span>
+                      <strong>{p.retailPricePln.toFixed(2)} PLN</strong>
+                    </div>
+                    <div>
+                      <span className="text-[#525252]">Zysk B2B: </span>
+                      <strong className="text-[#16803C]">{profit.toFixed(2)} PLN</strong>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() =>
+                      handleProposePrice(
+                        p.masterSku,
+                        p.name,
+                        p.wholesalePricePln,
+                        targetPrice
+                      )
+                    }
+                    className="win95-btn w-full py-1.5 text-[11px]"
+                  >
+                    Zaproponuj cenę ({targetPrice} PLN)
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#EFEFEF] border-b border-[#B0B0B0] font-mono text-[11px] text-[#404040]">
+                  <th className="py-2 px-2.5">MASTER SKU</th>
+                  <th className="py-2 px-2.5">Produkt</th>
+                  <th className="py-2 px-2.5 text-right">Koszt BOM</th>
+                  <th className="py-2 px-2.5 text-right">Cena B2B</th>
+                  <th className="py-2 px-2.5 text-right">Cena Shopify D2C</th>
+                  <th className="py-2 px-2.5 text-right">Marża B2B</th>
+                  <th className="py-2 px-2.5 text-right">Zysk / szt. B2B</th>
+                  <th className="py-2 px-2.5">Akcja</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EAEAEA]">
+                {products.map((p) => {
+                  const profit = p.wholesalePricePln - p.unitCostPln;
+                  const lowMargin = p.marginPercent < 28;
+                  const targetPrice = Math.ceil(p.unitCostPln / 0.68);
+                  return (
+                    <tr key={p.id}>
+                      <td className="py-2 px-2.5 font-mono font-bold text-[#1B365D]">
+                        {p.masterSku}
+                      </td>
+                      <td className="py-2 px-2.5 font-semibold">{p.name}</td>
+                      <td className="py-2 px-2.5 text-right font-mono tabular-nums">
+                        {p.unitCostPln.toFixed(2)} PLN
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono tabular-nums">
+                        {p.wholesalePricePln.toFixed(2)} PLN
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono tabular-nums">
+                        {p.retailPricePln.toFixed(2)} PLN
+                      </td>
+                      <td
+                        className={`py-2 px-2.5 text-right font-mono font-bold tabular-nums ${
+                          lowMargin ? 'text-[#C83B35]' : 'text-[#16803C]'
+                        }`}
                       >
-                        Zaproponuj cenę ({targetPrice} PLN)
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                        {p.marginPercent.toFixed(1)}% {lowMargin ? '(OSTRZEŻENIE)' : ''}
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono tabular-nums">
+                        {profit.toFixed(2)} PLN
+                      </td>
+                      <td className="py-2 px-2.5">
+                        <button
+                          onClick={() =>
+                            handleProposePrice(
+                              p.masterSku,
+                              p.name,
+                              p.wholesalePricePln,
+                              targetPrice
+                            )
+                          }
+                          className="win95-btn px-2 py-1 text-[11px]"
+                        >
+                          Zaproponuj cenę ({targetPrice} PLN)
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       </Win95Window>
     </div>

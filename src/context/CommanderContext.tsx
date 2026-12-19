@@ -11,6 +11,7 @@ import {
   INITIAL_SUPPLIERS,
   INITIAL_TENDERS,
 } from '../data/mockData';
+import { isValidModuleId } from '../config/moduleRegistry';
 import { WorkflowScenario, type ScenarioStepTemplate } from '../data/scenarios';
 import { apiGateway } from '../services/apiGateway';
 import {
@@ -156,8 +157,30 @@ function nextUniqueCode(prefix: string): string {
   return `${prefix}-${new Date().getFullYear()}-${suffix}`;
 }
 
+const LAST_MODULE_STORAGE_KEY = 'milvita_last_module_v2';
+
+function loadLastActiveModule(): ModuleId {
+  try {
+    const saved = localStorage.getItem(LAST_MODULE_STORAGE_KEY);
+    if (saved && isValidModuleId(saved)) {
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 'OVERVIEW';
+}
+
 export const CommanderProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activeModule, setActiveModule] = useState<ModuleId>('COMMAND_CENTER');
+  const [activeModule, setActiveModuleState] = useState<ModuleId>(loadLastActiveModule);
+  const setActiveModule = useCallback((mod: ModuleId) => {
+    setActiveModuleState(mod);
+    try {
+      localStorage.setItem(LAST_MODULE_STORAGE_KEY, mod);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
   const [globalSearch, setGlobalSearch] = useState('');
   const [connections, setConnections] = useState<SystemConnections>(() =>
     storageService.loadConnections(INITIAL_CONNECTIONS)

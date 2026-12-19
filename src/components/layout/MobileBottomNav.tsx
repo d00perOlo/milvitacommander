@@ -1,26 +1,32 @@
 import React from 'react';
+import { BarChart3, Bot, CheckSquare, Menu, Terminal } from 'lucide-react';
 import { useCommander } from '../../context/CommanderContext';
-import { ModuleId } from '../../types/milvita';
+import { useNavigation } from '../../hooks/useNavigation';
+import type { ModuleId } from '../../types/milvita';
 import { AnimatedNumber } from '../common/AnimatedNumber';
-import { IconTile, Win95IconName } from '../common/Win95PixelIcon';
 
 interface MobileBottomNavProps {
   mobileNavOpen: boolean;
   onOpenMore: () => void;
 }
 
-const PRIMARY_TABS: { id: ModuleId; label: string; iconName: Win95IconName }[] = [
-  { id: 'OVERVIEW', label: 'Przegląd', iconName: 'win95_window' },
-  { id: 'COMMAND_CENTER', label: 'Dowodzenie', iconName: 'workstation' },
-  { id: 'AI_AGENTS', label: 'Agenci', iconName: 'network_pcs' },
-  { id: 'APPROVAL_CENTER', label: 'Zatwierdzenia', iconName: 'envelope_grid' },
+const PRIMARY_TABS: {
+  id: ModuleId;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'OVERVIEW', label: 'Pulpit', icon: BarChart3 },
+  { id: 'COMMAND_CENTER', label: 'Polecenia', icon: Terminal },
+  { id: 'AI_AGENTS', label: 'Agenci AI', icon: Bot },
+  { id: 'APPROVAL_CENTER', label: 'Akceptacje', icon: CheckSquare },
 ];
 
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   mobileNavOpen,
   onOpenMore,
 }) => {
-  const { activeModule, setActiveModule, approvals } = useCommander();
+  const { approvals } = useCommander();
+  const { activeModule, navigateToModule } = useNavigation();
 
   const pendingApprovals = approvals.filter((a) => a.status === 'PENDING').length;
   const isMoreActive =
@@ -34,12 +40,13 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       {PRIMARY_TABS.map((tab) => {
         const isActive = !mobileNavOpen && activeModule === tab.id;
         const showApprovalBadge = tab.id === 'APPROVAL_CENTER' && pendingApprovals > 0;
+        const Icon = tab.icon;
 
         return (
           <button
             key={tab.id}
             type="button"
-            onClick={() => setActiveModule(tab.id)}
+            onClick={() => navigateToModule(tab.id)}
             aria-current={isActive ? 'page' : undefined}
             className={`relative min-h-[44px] px-1 py-1 rounded-[2px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
               isActive
@@ -55,15 +62,13 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             )}
 
             <div className="relative">
-              <IconTile
-                name={tab.iconName}
-                size={13}
-                active={isActive}
-                className="w-5 h-5"
+              <Icon
+                className={`w-4 h-4 ${isActive ? 'text-[#84CC16]' : 'text-[#1B365D]'}`}
+                aria-hidden="true"
               />
               {showApprovalBadge && (
                 <span
-                  className={`absolute -top-1.5 -right-2.5 min-w-[16px] h-[15px] px-1 rounded-[2px] text-[9px] font-mono font-bold flex items-center justify-center tabular-nums border ${
+                  className={`absolute -top-1.5 -right-3 min-w-[16px] h-[15px] px-1 rounded-[2px] text-[9px] font-mono font-bold flex items-center justify-center tabular-nums border ${
                     isActive
                       ? 'bg-[#84CC16] text-[#172604] border-[#3F6212]'
                       : 'bg-[#D99B20] text-white border-[#946300]'
@@ -96,11 +101,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             aria-hidden="true"
           />
         )}
-        <IconTile
-          name="folder_open"
-          size={13}
-          active={isMoreActive}
-          className="w-5 h-5"
+        <Menu
+          className={`w-4 h-4 ${isMoreActive ? 'text-[#84CC16]' : 'text-[#1B365D]'}`}
+          aria-hidden="true"
         />
         <span className="truncate max-w-full leading-tight">Więcej</span>
       </button>

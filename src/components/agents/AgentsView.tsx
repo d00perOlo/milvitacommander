@@ -28,7 +28,7 @@ export const AgentsView: React.FC = () => {
         subtitle={`${agents.length} agentów · kliknij kartę, aby otworzyć panel szczegółowy`}
         icon={<Bot className="w-4 h-4" />}
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           {agents.map((agent) => {
             return (
               <div

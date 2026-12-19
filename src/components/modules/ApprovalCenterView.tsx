@@ -118,7 +118,7 @@ export const ApprovalCenterView: React.FC = () => {
                         <span className="font-bold text-[#404040]">Proponowana zmiana: </span>
                         <span className="text-[#202020]">{item.proposedChange}</span>
                       </div>
-                      <div className="grid grid-cols-2 gap-2 pt-1">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                         <div className="p-2 bg-[#F8F8F8] border border-[#D4D4D4] rounded-[2px]">
                           <div className="text-[10px] font-mono text-[#525252]">STAN OBECNY</div>
                           <div className="font-mono font-semibold text-[#202020] mt-0.5">
@@ -157,7 +157,7 @@ export const ApprovalCenterView: React.FC = () => {
                   </div>
 
                   {item.status === 'PENDING' ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
                       <input
                         type="text"
                         value={notes[item.id] || ''}
@@ -165,15 +165,15 @@ export const ApprovalCenterView: React.FC = () => {
                           setNotes((prev) => ({ ...prev, [item.id]: e.target.value }))
                         }
                         placeholder="Opcjonalna notatka do decyzji operatora..."
-                        className="win95-sunken px-2.5 py-1.5 text-xs flex-1 min-w-[220px]"
+                        className="win95-sunken px-2.5 py-1.5 text-xs w-full sm:flex-1 min-w-0"
                       />
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         <button
                           onClick={() => {
                             decideApproval(item.id, 'REJECTED', notes[item.id]);
                             setNotes((prev) => ({ ...prev, [item.id]: '' }));
                           }}
-                          className="win95-btn px-3.5 py-1.5 text-xs text-[#C83B35]"
+                          className="win95-btn flex-1 sm:flex-initial px-3.5 py-2 sm:py-1.5 text-xs text-[#C83B35]"
                         >
                           <X className="w-3.5 h-3.5" />
                           <span>ODRZUĆ</span>
@@ -183,7 +183,7 @@ export const ApprovalCenterView: React.FC = () => {
                             decideApproval(item.id, 'APPROVED', notes[item.id]);
                             setNotes((prev) => ({ ...prev, [item.id]: '' }));
                           }}
-                          className="win95-btn-lime px-4 py-1.5 text-xs"
+                          className="win95-btn-lime flex-1 sm:flex-initial px-4 py-2 sm:py-1.5 text-xs"
                         >
                           <Check className="w-3.5 h-3.5" />
                           <span>ZATWIERDŹ</span>

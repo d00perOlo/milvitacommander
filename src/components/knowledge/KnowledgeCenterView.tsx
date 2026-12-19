@@ -954,7 +954,7 @@ export const KnowledgeCenterView: React.FC = () => {
         }
       >
         <div className="space-y-2.5">
-          <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
             <div className="win95-sunken p-2 bg-white">
               <div className="text-[10px] font-mono text-[#525252]">BEZPIECZEŃSTWO RBAC</div>
               <div className="text-xs font-bold text-[#16803C] flex items-center gap-1 mt-0.5">
@@ -1115,26 +1115,26 @@ export const KnowledgeCenterView: React.FC = () => {
                   <span>Konta RBAC Centrum Wiedzy ({usersList.length})</span>
                 </div>
 
-                <form onSubmit={handleCreateUser} className="grid grid-cols-1 sm:grid-cols-5 gap-1.5">
+                <form onSubmit={handleCreateUser} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-1.5">
                   <input
                     type="text"
                     required
                     value={newUserUsername}
                     onChange={(e) => setNewUserUsername(e.target.value)}
                     placeholder="Login (np. operator1)"
-                    className="win95-sunken px-2 py-1 text-xs bg-white font-mono"
+                    className="win95-sunken px-2 py-1 text-xs bg-white font-mono min-w-0"
                   />
                   <input
                     type="text"
                     value={newUserDisplayName}
                     onChange={(e) => setNewUserDisplayName(e.target.value)}
                     placeholder="Nazwa wyświetlana"
-                    className="win95-sunken px-2 py-1 text-xs bg-white"
+                    className="win95-sunken px-2 py-1 text-xs bg-white min-w-0"
                   />
                   <select
                     value={newUserRole}
                     onChange={(e) => setNewUserRole(e.target.value as KnowledgeRole)}
-                    className="win95-sunken px-2 py-1 text-xs bg-white font-mono"
+                    className="win95-sunken px-2 py-1 text-xs bg-white font-mono min-w-0"
                   >
                     {ALL_ROLES.map((r) => (
                       <option key={r} value={r}>
@@ -1149,12 +1149,12 @@ export const KnowledgeCenterView: React.FC = () => {
                     value={newUserPasscode}
                     onChange={(e) => setNewUserPasscode(e.target.value)}
                     placeholder="Hasło (min. 8 zn.)"
-                    className="win95-sunken px-2 py-1 text-xs bg-white font-mono"
+                    className="win95-sunken px-2 py-1 text-xs bg-white font-mono min-w-0"
                   />
                   <button
                     type="submit"
                     disabled={creatingUser}
-                    className="win95-btn-primary px-2.5 py-1 text-xs"
+                    className="win95-btn-primary px-2.5 py-1 text-xs sm:col-span-2 lg:col-span-1 justify-center"
                   >
                     {creatingUser ? 'Tworzenie...' : '+ Dodaj użytkownika'}
                   </button>
@@ -1176,7 +1176,7 @@ export const KnowledgeCenterView: React.FC = () => {
             )}
 
             {/* Audit Log Table */}
-            <div className="win95-sunken bg-white p-2 max-h-60 overflow-y-auto">
+            <div className="win95-sunken bg-white p-2 max-h-60 overflow-y-auto overflow-x-auto">
               {loadingSecurityData ? (
                 <div className="p-4 text-center text-xs text-[#525252]">
                   Wczytywanie historii operacji administracyjnych...
@@ -1338,7 +1338,7 @@ export const KnowledgeCenterView: React.FC = () => {
                       }
                     }}
                     placeholder="Wpisz tag i Dodaj"
-                    className="win95-sunken flex-1 px-2 py-1 text-xs bg-white"
+                    className="win95-sunken flex-1 min-w-0 px-2 py-1 text-xs bg-white"
                   />
                   <button
                     type="button"
@@ -1500,8 +1500,8 @@ export const KnowledgeCenterView: React.FC = () => {
         }
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-center">
-          <div className="lg:col-span-5 flex gap-1.5">
-            <div className="win95-sunken flex-1 flex items-center px-2 py-1 gap-1.5 bg-white">
+          <div className="lg:col-span-5 flex gap-1.5 min-w-0">
+            <div className="win95-sunken flex-1 min-w-0 flex items-center px-2 py-1 gap-1.5 bg-white">
               <Search className="w-3.5 h-3.5 text-[#525252] shrink-0" />
               <input
                 type="text"
@@ -1693,7 +1693,7 @@ export const KnowledgeCenterView: React.FC = () => {
               Brak dokumentów dostępnych dla Twojej roli lub spełniających aktywne filtry.
             </div>
           ) : (
-            <div className="space-y-1.5 max-h-[640px] overflow-y-auto pr-0.5">
+            <div className="space-y-1.5 max-h-[280px] xl:max-h-[640px] overflow-y-auto pr-0.5">
               {filteredDocuments.map((doc) => {
                 const isSelected = doc.id === selectedDocId;
                 const isBusy = busyDocActionId === doc.id;
@@ -2174,14 +2174,14 @@ export const KnowledgeCenterView: React.FC = () => {
                         />
                       </div>
 
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] text-[#525252] font-mono">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <span className="text-[11px] text-[#525252] font-mono truncate">
                           Źródło: {selectedDocDetail.originalFileName}
                         </span>
                         <button
                           type="submit"
                           disabled={testingAgent || selectedDocDetail.ocrRequired}
-                          className="win95-btn-lime px-3.5 py-1.5 text-xs"
+                          className="win95-btn-lime px-3.5 py-1.5 text-xs w-full sm:w-auto justify-center shrink-0"
                         >
                           {testingAgent ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -2321,13 +2321,13 @@ export const KnowledgeCenterView: React.FC = () => {
                       <label className="block text-[11px] font-bold text-[#202020] mb-1">
                         Data ważności i status aktualności
                       </label>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <input
                           type="date"
                           disabled={!canWriteDocs}
                           value={editValidUntil}
                           onChange={(e) => setEditValidUntil(e.target.value)}
-                          className="win95-sunken flex-1 px-2 py-1 text-xs bg-white font-mono"
+                          className="win95-sunken flex-1 min-w-[140px] px-2 py-1 text-xs bg-white font-mono"
                         />
                         <label className="flex items-center gap-1 text-[11px] cursor-pointer whitespace-nowrap">
                           <input
@@ -2386,7 +2386,7 @@ export const KnowledgeCenterView: React.FC = () => {
                           }
                         }}
                         placeholder="Dodaj nowy tag..."
-                        className="win95-sunken flex-1 px-2.5 py-1 text-xs bg-white"
+                        className="win95-sunken flex-1 min-w-0 px-2.5 py-1 text-xs bg-white"
                       />
                       <button
                         type="button"
